@@ -43,7 +43,7 @@ export default function (pi: ExtensionAPI) {
   }
   // omp injects arktype (its own omptype builder) and honours `approval`; plain pi has neither.
   // A wrong guess (omp dropping arktype) asks twice, or refuses when headless; never zero times: plain pi would have to add an omptype builder.
-  // Not pi.typebox: plain pi's own schemas are TypeBox, so that is the field it could grow (jasonrr/forge#60).
+  // Not pi.typebox: plain pi's own schemas are TypeBox, so that is the field it could grow.
   const omp = Boolean((pi as any).arktype);
   const typebox = (pi as any).typebox; // only for the parameters schema
   (pi as any).registerTool({

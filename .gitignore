@@ -1,0 +1,9 @@
+.DS_Store
+node_modules/
+.claude/worktrees/
+.claude/dispatch-log.md
+.worktree-bootstrapped
+.worktree-bootstrap.log
+# written by Herdr into a linked mod
+herdr/mods/show/jsconfig.json
+herdr/mods/show/*.d.ts

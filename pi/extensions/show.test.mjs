@@ -64,7 +64,7 @@ test('pi: plain JSON Schema, tool_call asks before commands and blocks without a
   assert.equal((await handlers.tool_call({ toolName: 'show', input: {} }, { hasUI: false })).block, true)
 })
 
-test('a plain pi that grows pi.typebox still asks before commands (jasonrr/forge#60)', async () => {
+test('a plain pi that grows pi.typebox still asks before commands', async () => {
   const { handlers } = fakePi({ omp: false, typebox: true })
   assert.equal(typeof handlers.tool_call, 'function')
   const call = (ctx) => handlers.tool_call({ toolName: 'show', input: { blocks: cmd } }, ctx)
