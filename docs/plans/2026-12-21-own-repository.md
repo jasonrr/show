@@ -654,7 +654,7 @@ flowchart LR
   mod -->|window| picker
 ```
 
-The tool is `mcp__show__show` in Claude Code (`hooks/show.js`) and `show` in omp and pi (`pi/extensions/show.ts`). Both only act inside the Herdr desktop app. The picker types the pick into the agent's terminal with `hc send` (function `pick` in `show/show.mjs`); [issue #839](https://github.com/jasonrr/forge/issues/839) is open to change that.
+The tool is `mcp__show__show` in Claude Code (`hooks/show.js`) and `show` in omp and pi (`pi/extensions/show.ts`). Both only act inside the Herdr desktop app. The picker types the pick into the agent's terminal with `hc send` (function `pick` in `show/show.mjs`); [issue #1](https://github.com/jasonrr/show/issues/1) is open to change that.
 
 The Herdr mod `herdr/mods/show` writes Herdr's theme colours where the tool reads them, opens each page terminal as a floating window, and draws the header of a window that shows another machine's page.
 
@@ -817,10 +817,10 @@ jobs:
 
 Delete the three old documents with `git rm`. Commit with the message `Add the README, the agent rules and CI`.
 
-**Verify:** `test ! -e show/README.md && test ! -e show/AGENTS.md && test ! -e show/CLAUDE.md && test "$(cat CLAUDE.md)" = '@AGENTS.md' && grep -q 'bash install.test.sh' .github/workflows/ci.yml && grep -q 'issues/839' README.md`
+**Verify:** `test ! -e show/README.md && test ! -e show/AGENTS.md && test ! -e show/CLAUDE.md && test "$(cat CLAUDE.md)" = '@AGENTS.md' && grep -q 'bash install.test.sh' .github/workflows/ci.yml && grep -q 'jasonrr/show/issues/1)' README.md`
 
 ## Not in this plan
 
 - The live install on this machine: the dispatcher does it after the merge.
-- The transfer of forge issue #839, and forge's own pull request that removes its copy.
+- Forge issue #839 is already transferred: it is issue #1 here. Forge's own pull request that removes its copy.
 - Checked in the branch review, not by a task: a live Claude Code session loads this plugin beside the forge plugin and has the tool.
