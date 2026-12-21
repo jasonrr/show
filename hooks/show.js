@@ -52,20 +52,24 @@ export const described = (b) => whole(JSON.stringify(b.command)) + (repeats(b) =
 export const UNREAD = 'show could not read this call’s blocks to check for commands.'
 export const asking = (commands) => `The pane will run ${commands.length} command(s): ${commands.map(described).join(' ; ')}`
 
-// Claude Code loads one hooks module per plugin and one hook per event without a matcher: hooks/forge.js is that module.
-// It registers showStart and showCompose (shared events) itself, and registerShow the tool's own hooks.
-export async function showStart($, e, next) {
-  if (await inApp($)) await $.tool.register(SPEC).catch(() => undefined)
-  return next(e)
-}
+// Starts the show watcher (show/show.mjs watch) on the machine that opted in with install.sh --watch, in any terminal.
+// Detached with its output closed, so it never holds up a session start.
+const WATCH = `[ ! -f "\${SHOW_DIR:-$HOME/.cache/show}/watch-on" ] || ( ${PATHS} node "$1" watch --ensure </dev/null >/dev/null 2>&1 & )`
 
-export async function showCompose($, e, next) {
-  const composed = await next(e)
-  if (!(await inApp($))) return composed
-  return { ...composed, sections: [...composed.sections.filter((s) => s.id !== DRAWING.id), DRAWING] }
-}
+// Claude Code loads one hooks module per plugin, this one: hooks/claude-hooks.json names it.
+export function register(on) {
+  on('session.start', async ($, e, next) => {
+    if (await inApp($)) await $.tool.register(SPEC).catch(() => undefined)
+    await $.process.run(['sh', '-c', WATCH, 'sh', `${$.plugin.root}/show/show.mjs`], { timeoutMs: 5000 }).catch(() => undefined)
+    return next(e)
+  })
 
-export function registerShow(on) {
+  on('prompt.compose', async ($, e, next) => {
+    const composed = await next(e)
+    if (!(await inApp($))) return composed
+    return { ...composed, sections: [...composed.sections.filter((s) => s.id !== DRAWING.id), DRAWING] }
+  })
+
   // A view that runs commands asks first; the rest only writes its own cache and splits a pane.
   // If the blocks cannot be found on the event, ask: never allow what could not be inspected.
   on('tool.check', { tool: TOOL }, async (_$, e, next) => {

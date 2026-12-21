@@ -1,0 +1,19 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "show",
+  "description": "The show tool for agent sessions in the Herdr desktop app.",
+  "owner": {
+    "name": "Jason Rosoff"
+  },
+  "plugins": [
+    {
+      "name": "show",
+      "description": "Draws charts, tables, diagrams, pictures and diffs in a pane beside an agent session in the Herdr desktop app, and asks questions in a floating window.",
+      "source": {
+        "source": "github",
+        "repo": "jasonrr/show"
+      },
+      "category": "productivity"
+    }
+  ]
+}

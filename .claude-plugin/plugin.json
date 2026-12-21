@@ -1,0 +1,16 @@
+{
+  "name": "show",
+  "description": "Draws charts, tables, diagrams, pictures and diffs in a pane beside an agent session in the Herdr desktop app, and asks questions in a floating window.",
+  "author": {
+    "name": "Jason Rosoff"
+  },
+  "homepage": "https://github.com/jasonrr/show",
+  "repository": "https://github.com/jasonrr/show",
+  "license": "MIT",
+  "keywords": [
+    "charts",
+    "diagrams",
+    "herdr"
+  ],
+  "hooks": "./hooks/claude-hooks.json"
+}

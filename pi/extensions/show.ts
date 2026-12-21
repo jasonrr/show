@@ -86,7 +86,7 @@ export default function (pi: ExtensionAPI) {
     });
   }
 
-  // Every turn, content-guarded: the same pattern as routing.ts.
+  // Every turn, added only when the prompt does not hold it yet.
   pi.on("before_agent_start", async (event: any) => {
     // omp passes the system prompt as string[] blocks, plain pi as a string: append a block, don't join them.
     if (Array.isArray(event.systemPrompt)) {
