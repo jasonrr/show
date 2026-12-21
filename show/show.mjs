@@ -1,13 +1,13 @@
-// forge show: turns a block list into a page pane and log panes beside a session in the Herdr desktop app.
+// show: turns a block list into a page pane and log panes beside a session in the Herdr desktop app.
 //   open            reads one JSON view on stdin and prints one JSON line, {"result"} or {"deny"}
-//   page [file]     writes the same page as a folder (.forge-show/<pane>/ in the working folder) and prints one JSON line
+//   page [file]     writes the same page as a folder (.show/<pane>/ in the working folder) and prints one JSON line
 //   serve <stem>    the page pane's program: shows the page and keeps command blocks fresh
 //   log <stem> <n>  a log pane's program
 //   pick <file>     a floating window's program: asks the choice or confirm block in one snapshot file and sends the answer to the session
 //   preview <file> <i>  prints the preview of option i in a pick snapshot file
 //   hidden          prints yes: this copy's open understands hidden page terminals
 //   watch <version> follows hc events and opens a local window for each new show page on another machine
-//   watch --ensure  starts it where scripts/install-herdr-mod.sh --watch opted in
+//   watch --ensure  starts it where install.sh --watch opted in
 //   mirror <machine> <stem> <serve>  a remote show window's program: a local terminal-browser on a copy of that page
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -20,8 +20,8 @@ import { PAGE, specError, rowsFrom, answerText } from './blocks.mjs'
 import { palette, pageBlocks, pageHtml, fileUrl } from './page.mjs'
 
 const SELF = fileURLToPath(import.meta.url)
-// FORGE_SHOW_DIR is for tests only: the helper mod always uses ~/.cache/forge/show.
-const DIR = () => process.env.FORGE_SHOW_DIR || join(homedir(), '.cache/forge/show')
+// SHOW_DIR is for tests only: the helper mod always uses ~/.cache/show.
+const DIR = () => process.env.SHOW_DIR || join(homedir(), '.cache/show')
 const path = (name) => join(DIR(), name)
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'))
@@ -29,7 +29,7 @@ const first200 = (e) => String(e?.message ?? e).slice(0, 200)
 
 // PIXEL_SKIP_GRAPHICS_CHECK: terminal-browser asks once, at its start, if the terminal draws pictures, and exits on a "no".
 // Herdr says "no" until its window is on the new pane (about 0.1 s, or not before someone looks at that space).
-const env = () => ({ ...process.env, PIXEL_SKIP_GRAPHICS_CHECK: '1', PATH: [process.env.FORGE_SHOW_PATH_FIRST, `${homedir()}/.local/bin`, '/opt/homebrew/bin', '/usr/local/bin', process.env.PATH].filter(Boolean).join(':') })
+const env = () => ({ ...process.env, PIXEL_SKIP_GRAPHICS_CHECK: '1', PATH: [process.env.SHOW_PATH_FIRST, `${homedir()}/.local/bin`, '/opt/homebrew/bin', '/usr/local/bin', process.env.PATH].filter(Boolean).join(':') })
 const sh = (argv, opts) => execFileSync(argv[0], argv.slice(1), { encoding: 'utf8', env: env(), timeout: 5000, ...opts })
 
 const runShell = (command, cwd) => sh(['sh', '-c', command], { cwd, timeout: 20000, maxBuffer: 8 << 20 })
@@ -199,8 +199,8 @@ function writeStamped(base, { version, html }) {
 const MACHINE = /^[A-Za-z0-9._-]+$/
 const STEM = /^[a-z0-9-]{1,120}$/
 
-// A file from forge's show folder on another Herdr machine, byte for byte; throws when it cannot be read.
-export const remoteRead = (machine, name) => sh(['hc', 'exec', '--on', machine, 'sh', '-c', 'cat "$HOME/.cache/forge/show/$1"', 'sh', name], { timeout: 10000, maxBuffer: 32 << 20, stdio: ['ignore', 'pipe', 'pipe'] })
+// A file from the show folder on another Herdr machine, byte for byte; throws when it cannot be read.
+export const remoteRead = (machine, name) => sh(['hc', 'exec', '--on', machine, 'sh', '-c', 'cat "$HOME/.cache/show/$1"', 'sh', name], { timeout: 10000, maxBuffer: 32 << 20, stdio: ['ignore', 'pipe', 'pipe'] })
 
 // A remote page's image and compare pictures are file:// URLs on that machine (page.mjs pageBlocks). Copy each beside
 // the local page under a content name, and point those fields at the copy. One that cannot be read keeps its URL, and
@@ -280,9 +280,9 @@ async function mirror(machine, stem, serve) {
     if (syncing || ending) return
     syncing = true
     try {
-      const v = await remote('cat "$HOME/.cache/forge/show/$1"', stem + '.v.js')
+      const v = await remote('cat "$HOME/.cache/show/$1"', stem + '.v.js')
       if (v !== stamp) {
-        source = await remote('cat "$HOME/.cache/forge/show/$1"', stem + '.html')
+        source = await remote('cat "$HOME/.cache/show/$1"', stem + '.html')
         stamp = v
       }
       const bytes = new Map()
@@ -303,7 +303,7 @@ async function mirror(machine, stem, serve) {
           bytes.set(p, entry.data)
         } catch { /* failed reads are retried, including on an unchanged page */ }
       }
-      if (ending || await remote('cat "$HOME/.cache/forge/show/$1"', stem + '.v.js') !== stamp) return
+      if (ending || await remote('cat "$HOME/.cache/show/$1"', stem + '.v.js') !== stamp) return
       const { html } = localPictures(source, (p) => {
         if (!bytes.has(p)) throw new Error('picture unavailable')
         return bytes.get(p)
@@ -339,7 +339,7 @@ async function mirror(machine, stem, serve) {
     source = remoteRead(machine, stem + '.html')
     publish(source)
   } catch (e) {
-    console.log(`forge show: could not copy the page from ${machine}: ${first200(e)}`)
+    console.log(`show: could not copy the page from ${machine}: ${first200(e)}`)
     await enter()
     return finish('failed', 1)
   }
@@ -347,7 +347,7 @@ async function mirror(machine, stem, serve) {
   child.on('spawn', () => { put(ready, serve); void sync().catch(() => {}) })
   child.on('exit', (code) => finish(code === 0 ? 'quit' : 'failed', code ?? 1))
   child.on('error', async () => {
-    console.log(`forge show: terminal-browser is not installed (brew install …); the page is at ${file}`)
+    console.log(`show: terminal-browser is not installed (brew install …); the page is at ${file}`)
     await enter()
     finish('failed', 1)
   })
@@ -359,7 +359,7 @@ async function mirror(machine, stem, serve) {
   }, 1500)
 }
 
-const WATCHER = 'forge-show-watch'
+const WATCHER = 'show-watch'
 // An install is a fresh checkout, so its files are newer than the last install's.
 const VERSION = (() => { try { return String(Math.floor(statSync(new URL(import.meta.url)).mtimeMs / 1000)) } catch { return '0.0.0' } })()
 const newer = (a, b) => {
@@ -400,7 +400,7 @@ function mirrorFor({ machine, stem, serve, script }, { hidden = false } = {}) {
   if (had && runs(had.mirror, ['mirror', stem]) !== 'no') return had.serve === serve // announced again or status unknown
   // A show.mjs that cannot hide pages would split a second pane on its next update: leave that page as a pane.
   if (!hidden && sh(['hc', 'exec', '--on', machine, 'sh', '-c', 'exec node "$1" hidden', 'sh', script], { timeout: 10000, stdio: ['ignore', 'pipe', 'pipe'] }).trim() !== 'yes') {
-    console.log(`forge show: ${serve}: its show.mjs cannot hide pages; left as a pane`)
+    console.log(`show: ${serve}: its show.mjs cannot hide pages; left as a pane`)
     return false
   }
   let view = {}
@@ -415,14 +415,14 @@ function mirrorFor({ machine, stem, serve, script }, { hidden = false } = {}) {
   const header = { title: String(view.title ?? stem), agent, serve, mirror: address, stem }
   const acked = askHelper('', false, [{ terminal: address, key: `show-${machine}-${stem}`, keep: true, width: 0.45, height: 0.8, header }])
   const isReady = () => { try { return readFileSync(ready, 'utf8') === serve } catch { return false } }
-  const wait = Number(process.env.FORGE_SHOW_READY_MS) || 5000
+  const wait = Number(process.env.SHOW_READY_MS) || 5000
   for (const end = Date.now() + wait; acked && !isReady() && Date.now() < end; sleep(100));
   const status = runs(address, ['mirror', stem])
   if (acked && isReady() && status === 'unknown') { opened.set(key, { serve, mirror: address }); return false }
   const why = !acked ? 'helper did not ack' : !isReady() ? `browser not ready in ${wait} ms` : status !== 'yes' ? 'mirror not running' : null
   const record = join(dir, stem + '.hidden')
   if (why) {
-    console.log(`forge show: ${serve}: ${why}; left as a pane`)
+    console.log(`show: ${serve}: ${why}; left as a pane`)
     // A hidden page gets its pane back first: with its record gone, the killed mirror leaves the serve alone.
     if (hidden) try { if (!herdr('terminal.keep', '--terminal', serve).error) rmSync(record, { force: true }) } catch { /* left for recover() */ }
     // Still hidden (no Herdr window to give the pane back to): hide the record while the mirror dies, or its quit
@@ -445,7 +445,7 @@ function mirrorFor({ machine, stem, serve, script }, { hidden = false } = {}) {
   // Herdr can answer a hide without an error and not take it (#78): only the pane leaving herdr-app ls proves it.
   // Still listed after a short wait: hide once more. `listed` null (ls unreadable) proves nothing either way.
   if (!reply?.error) {
-    for (const end = Date.now() + (Number(process.env.FORGE_SHOW_HIDE_MS) || 2000); listed(serve) === true && Date.now() < end; sleep(200));
+    for (const end = Date.now() + (Number(process.env.SHOW_HIDE_MS) || 2000); listed(serve) === true && Date.now() < end; sleep(200));
     if (listed(serve) === true) reply = hide(serve)
   }
   if (reply?.error) { rmSync(record, { force: true }); return true }
@@ -463,7 +463,7 @@ function hide(serve) {
   try { reply = herdr('terminal.park', '--terminal', serve) } catch (e) {
     try { reply = JSON.parse(e.stdout) } catch { /* unsure */ }
   }
-  console.log(`forge show: ${serve}: terminal.park -> ${reply === undefined ? 'no readable reply' : JSON.stringify(reply)}`)
+  console.log(`show: ${serve}: terminal.park -> ${reply === undefined ? 'no readable reply' : JSON.stringify(reply)}`)
   return reply
 }
 
@@ -501,7 +501,7 @@ function recover() {
       const state = runs(rec.serve, ['serve', stem])
       if (state === 'no') rmSync(file, { force: true })
       else if (state === 'unknown') unsure++
-      else try { if (!mirrorFor({ machine, stem, serve: rec.serve, script: rec.script }, { hidden: true })) unsure++ } catch (e) { console.log(`forge show: ${rec.serve}: ${first200(e)}`); unsure++ }
+      else try { if (!mirrorFor({ machine, stem, serve: rec.serve, script: rec.script }, { hidden: true })) unsure++ } catch (e) { console.log(`show: ${rec.serve}: ${first200(e)}`); unsure++ }
     }
   }
   return unsure
@@ -524,15 +524,15 @@ async function watch() {
         const i = a.indexOf('mirror')
         if (t?.state === 'live' && i >= 0 && typeof t.address === 'string') opened.set(a[i + 1] + '/' + a[i + 2], { serve: a[i + 3], mirror: t.address })
       }
-      const again = () => { if (recover() > 0) setTimeout(again, Number(process.env.FORGE_SHOW_RETRY_MS) || 15000) }
+      const again = () => { if (recover() > 0) setTimeout(again, Number(process.env.SHOW_RETRY_MS) || 15000) }
       return again()
     }
     const s = serveOf(line)
-    if (s) try { mirrorFor(s) } catch (e) { console.log(`forge show: ${s.serve}: ${first200(e)}`) }
+    if (s) try { mirrorFor(s) } catch (e) { console.log(`show: ${s.serve}: ${first200(e)}`) }
   })
 }
 
-// Starts the watcher on the one machine that opted in (scripts/install-herdr-mod.sh --watch writes the marker).
+// Starts the watcher on the one machine that opted in (install.sh --watch writes the marker).
 // Replaces a running one only when this copy's file is newer: Claude, Codex and omp each run their own copy, and
 // replacing on any difference would make them kill each other's watcher. hc's unique --name stops two at once.
 export function ensureWatcher() {
@@ -573,9 +573,9 @@ export function pageFolder(view, cwd = process.cwd()) {
     const b = view.blocks[off]
     return { deny: `at blocks[${off}]: ` + (PAGE.includes(b.type) ? 'a page folder cannot run a command: run it yourself and pass columns and rows.' : `a page folder cannot hold a ${b.type} block (log, choice and confirm are Herdr only).`) }
   }
-  const root = join(resolve(cwd), '.forge-show')
+  const root = join(resolve(cwd), '.show')
   const dir = join(root, view.pane)
-  const rel = '.forge-show/' + view.pane
+  const rel = '.show/' + view.pane
   const existed = existsSync(join(dir, 'index.html'))
   // Read every picture before writing anything: a denied read must leave the previous page untouched.
   const pictures = new Map()
@@ -678,8 +678,8 @@ function askHelper(key, theme, floats) {
     const id = process.pid + '-' + Date.now()
     put(path('request.json'), JSON.stringify({ id, key, theme, floats }))
     for (let attempt = 0; attempt < 2; attempt++) {
-      try { sh(['herdr-app', 'do', 'mod.open', '--name', 'forge-show'], { timeout: 3000 }) } catch { return false }
-      for (const end = Date.now() + (Number(process.env.FORGE_SHOW_ACK_MS) || 3000); Date.now() < end; sleep(100)) {
+      try { sh(['herdr-app', 'do', 'mod.open', '--name', 'show'], { timeout: 3000 }) } catch { return false }
+      for (const end = Date.now() + (Number(process.env.SHOW_ACK_MS) || 3000); Date.now() < end; sleep(100)) {
         try { if (read(path('ack.json')).id === id) return true } catch { /* not written yet */ }
       }
     }
@@ -699,11 +699,11 @@ function open(view) {
   const bad = specError(view)
   if (bad) return { deny: bad }
   const terminal = view.terminal ?? process.env.HC_TERMINAL_ID
-  if (!terminal) return { deny: 'forge show needs the Herdr desktop app (HC_TERMINAL_ID is not set).' }
+  if (!terminal) return { deny: 'show needs the Herdr desktop app (HC_TERMINAL_ID is not set).' }
   let terminals = []
   try { terminals = terminalsOf(JSON.parse(sh(['herdr-app', 'ls']))) } catch { /* handled below */ }
   const me = terminals.find((t) => t.terminal === terminal)
-  if (!me) return { deny: "forge show could not find this session's pane in the Herdr app." }
+  if (!me) return { deny: "show could not find this session's pane in the Herdr app." }
   try { ensureWatcher() } catch { /* the next session start or show call tries again */ }
   const { page, logs, asks } = plan(view)
 
@@ -746,8 +746,8 @@ function open(view) {
   if (!floatsOpen) {
     for (const f of floats) try { sh(['hc', 'kill', f.terminal]) } catch { /* it may be gone already */ }
     for (const file of snapshots) rmSync(file, { force: true })
-    if (!page.length && !logs.length) return { deny: 'forge show could not open the question window (is the forge-show helper mod installed? run scripts/install-herdr-mod.sh).' }
-    note = ' The question window could not be opened (is the forge-show helper mod installed? run scripts/install-herdr-mod.sh).'
+    if (!page.length && !logs.length) return { deny: 'show could not open the question window (is the show helper mod installed? run bash install.sh).' }
+    note = ' The question window could not be opened (is the show helper mod installed? run bash install.sh).'
   }
 
   let opened = false
@@ -795,7 +795,7 @@ function open(view) {
   } catch (e) {
     for (const terminal of [...created, ...floats.map((f) => f.terminal)]) try { sh(['hc', 'kill', terminal]) } catch {}
     for (const file of snapshots) rmSync(file, { force: true })
-    return { deny: `forge show could not open the pane: ${first200(e)}` }
+    return { deny: `show could not open the pane: ${first200(e)}` }
   }
   if (!page.length && !logs.length) return { result: "Asked in a floating window; the answer arrives as the person's next message. They click the window first." + note }
   try { herdr('pane.focus', '--terminal', terminal) } catch { /* focus is a nicety */ }
@@ -822,7 +822,7 @@ async function serve(stem, expected) {
   })
   child.on('exit', (code) => stop(code ?? 0))
   child.on('error', async () => {
-    console.log(`forge show: terminal-browser is not installed (brew install …); the page is at ${file}`)
+    console.log(`show: terminal-browser is not installed (brew install …); the page is at ${file}`)
     await enter()
     process.exit(1)
   })
