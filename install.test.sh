@@ -154,6 +154,8 @@ echo "ok $name"
 name='a data folder that cannot move'
 new_home stuck
 mkdir -p "$HOME/.cache/forge/show"
+touch "$HOME/.cache/forge/show/watch-on"
+echo forge-show-watch >"$HOME/terminals"
 chmod 555 "$HOME/.cache/forge"
 if [ -w "$HOME/.cache/forge" ]; then echo "skip $name: this user can write anywhere"; else
   status=0; install || true
@@ -161,6 +163,11 @@ if [ -w "$HOME/.cache/forge" ]; then echo "skip $name: this user can write anywh
   [ "$status" = 1 ] && [ -d "$HOME/.cache/forge/show" ] || fail "$name: exit $status: $out"
   said 'could not move'
   logged 'claude plugin install show@show'
+  [ ! -e "$HOME/.cache/show" ] || fail "$name: made a new folder, so no later run would move the old one"
+  : >"$HOME/terminals"
+  install || fail "$name again: $out"
+  [ -f "$HOME/.cache/show/watch-on" ] && [ ! -e "$HOME/.cache/forge/show" ] || fail "$name again: not moved: $out"
+  said 'show watcher started'
   echo "ok $name"
 fi
 

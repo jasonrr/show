@@ -76,7 +76,12 @@ if [ -d "$old" ]; then
     if [ -f "$old/watch-on" ] && [ -z "$watch" ] && [ ! -f "$data/watch-on" ]; then say "the old watcher was on; run install.sh --watch to turn the new one on"; fi
   else
     mkdir -p "$(dirname "$data")"
-    if mv "$old" "$data"; then say "moved $old to $data"; else failed=1; echo "install: could not move $old; it stays where it is" >&2; fi
+    if mv "$old" "$data"; then
+      say "moved $old to $data"
+    else
+      failed=1 watch= # no new folder now, or the next run would not move the old one
+      echo "install: could not move $old; it stays where it is. Fix that, then run install.sh again" >&2
+    fi
   fi
 fi
 
