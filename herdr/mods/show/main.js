@@ -1,19 +1,19 @@
-// forge-show: the helper forge's show script calls with `herdr-app do mod.open --name forge-show`. It reads
-// ~/.cache/forge/show/request.json, writes Herdr's theme colours where the script can read them, opens each asked
+// show: the helper the show script calls with `herdr-app do mod.open --name show`. It reads
+// ~/.cache/show/request.json, writes Herdr's theme colours where the script can read them, opens each asked
 // terminal as a floating window, writes ack.json, then closes itself. It draws nothing, and does nothing under
 // `herdr-app check` (which runs init() for real).
 // With `props().header` it is instead the header of a remote show window (show.mjs watch): the page title, Show workspace and Close.
 import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { checking, props, openOverlay, closeOverlay, readTextFile, writeTextFile, home, theme, settings, run, hc } from "herdr";
-const DIR = `${home()}/.cache/forge/show`;
+const DIR = `${home()}/.cache/show`;
 // writeTextFile(path, text, expected) rejects unless expected is the file's current content (null creates)
 const put = async (path, text) => writeTextFile(path, text, await readTextFile(path));
 // A remote show window (show.mjs watch): a header block above the local mirror terminal.
 const layoutOf = (f) => {
   if (!f.header || typeof f.header !== "object") return { type: "block", content: { terminal: f.terminal } };
   return { id: "root", type: "column", children: [
-    { id: "head", type: "block", size: { px: 28 }, content: { mod: "forge-show", props: { header: f.header } } },
+    { id: "head", type: "block", size: { px: 28 }, content: { mod: "show", props: { header: f.header } } },
     { id: "body", type: "block", content: { terminal: f.terminal } },
   ] };
 };
@@ -37,7 +37,7 @@ const endPage = async (h, overlay) => {
   if ((await check(h.mirror, ["mirror", h.serve])) === "yes") await hc(["kill", String(h.mirror)]);
   closeOverlay(overlay);
 };
-export default class ForgeShow extends View {
+export default class Show extends View {
   init(_p, cx) {
     const h = props()?.header;
     if (h) {
@@ -60,7 +60,7 @@ export default class ForgeShow extends View {
         }
       } catch (e) { /* a bad request draws nothing; the script falls back to its default palette */ }
       try { await put(`${DIR}/ack.json`, JSON.stringify({ id })); } catch (e) { }
-      if (props()?.overlay) closeOverlay(props().overlay); // only this overlay, by its captured id (docs/learnings.md, "`props()` read after an await")
+      if (props()?.overlay) closeOverlay(props().overlay); // only this overlay, by its captured id
     });
   }
   render() {

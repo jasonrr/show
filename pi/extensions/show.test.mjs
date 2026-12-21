@@ -21,9 +21,9 @@ const cmd = [{ type: 'table', command: 'echo []' }]
 
 beforeEach(() => {
   process.env.HC_TERMINAL_ID = 't1'
-  process.env.FORGE_SHOW_DIR = mkdtempSync(join(tmpdir(), 'forge-show-pi-'))
+  process.env.SHOW_DIR = mkdtempSync(join(tmpdir(), 'show-pi-'))
 })
-afterEach(() => { rmSync(process.env.FORGE_SHOW_DIR, { recursive: true, force: true }) })
+afterEach(() => { rmSync(process.env.SHOW_DIR, { recursive: true, force: true }) })
 
 test('registers nothing outside the Herdr app', () => {
   delete process.env.HC_TERMINAL_ID
@@ -64,7 +64,7 @@ test('pi: plain JSON Schema, tool_call asks before commands and blocks without a
   assert.equal((await handlers.tool_call({ toolName: 'show', input: {} }, { hasUI: false })).block, true)
 })
 
-test('a plain pi that grows pi.typebox still asks before commands (#60)', async () => {
+test('a plain pi that grows pi.typebox still asks before commands', async () => {
   const { handlers } = fakePi({ omp: false, typebox: true })
   assert.equal(typeof handlers.tool_call, 'function')
   const call = (ctx) => handlers.tool_call({ toolName: 'show', input: { blocks: cmd } }, ctx)
@@ -77,7 +77,7 @@ test('the Drawing results section names show and is added once', async () => {
   const first = await handlers.before_agent_start({ systemPrompt: 'base' })
   assert.match(first.systemPrompt, /^base\n\n# Drawing results/)
   assert.match(first.systemPrompt, /with show in the pane/)
-  assert.doesNotMatch(first.systemPrompt, /mcp__forge__show/)
+  assert.doesNotMatch(first.systemPrompt, /mcp__show__show/)
   assert.equal(await handlers.before_agent_start({ systemPrompt: first.systemPrompt }), undefined)
 })
 
@@ -97,7 +97,7 @@ test('execute turns a deny from show.mjs into a thrown error', async () => {
   const { tools } = fakePi({ omp: false })
   await assert.rejects(
     tools[0].execute('id', { pane: 'p', title: 't', blocks: [{ type: 'nope' }] }, undefined, undefined, { cwd: process.cwd() }),
-    (e) => e instanceof Error && e.message.length > 0 && !e.message.startsWith('forge show failed'),
+    (e) => e instanceof Error && e.message.length > 0 && !e.message.startsWith('show failed'),
   )
 })
 
@@ -105,5 +105,5 @@ test('execute turns a deny from show.mjs into a thrown error', async () => {
 test('package.json lists each pi extension file, never the directory holding this test', async () => {
   const { readFileSync } = await import('node:fs')
   const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
-  assert.deepEqual(pkg.pi.extensions, ['pi/extensions/routing.ts', 'pi/extensions/show.ts', 'pi/extensions/track.ts'])
+  assert.deepEqual(pkg.pi.extensions, ['pi/extensions/show.ts'])
 })

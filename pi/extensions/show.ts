@@ -11,7 +11,7 @@ import { asking, commandsOf, DRAWING, PATHS, SPEC, UNREAD } from "../../hooks/sh
 // The renderer is the same as Claude's: show/show.mjs open, one JSON view on stdin, one JSON line back.
 const NAME = "show";
 const SHOW = fileURLToPath(new URL("../../show/show.mjs", import.meta.url));
-const DRAWING_TEXT: string = DRAWING.text.replaceAll("mcp__forge__show", NAME);
+const DRAWING_TEXT: string = DRAWING.text.replaceAll("mcp__show__show", NAME);
 
 const blocksOf = (args: any): any[] | undefined => (Array.isArray(args?.blocks) ? args.blocks : undefined);
 
@@ -38,12 +38,12 @@ function runShow(view: object, signal?: AbortSignal): Promise<{ stdout: string; 
 export default function (pi: ExtensionAPI) {
   if (!process.env.HC_TERMINAL_ID) return; // like hooks/show.js: nothing outside the Herdr desktop app
   // The show watcher (show.mjs watch), on the one machine that opted in. Detached: never holds up loading.
-  if (existsSync(join(process.env.FORGE_SHOW_DIR || join(homedir(), ".cache/forge/show"), "watch-on"))) {
+  if (existsSync(join(process.env.SHOW_DIR || join(homedir(), ".cache/show"), "watch-on"))) {
     spawn("sh", ["-c", `${PATHS} exec node "$1" watch --ensure`, "sh", SHOW], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
   }
   // omp injects arktype (its own omptype builder) and honours `approval`; plain pi has neither.
   // A wrong guess (omp dropping arktype) asks twice, or refuses when headless; never zero times: plain pi would have to add an omptype builder.
-  // Not pi.typebox: plain pi's own schemas are TypeBox, so that is the field it could grow (#60).
+  // Not pi.typebox: plain pi's own schemas are TypeBox, so that is the field it could grow.
   const omp = Boolean((pi as any).arktype);
   const typebox = (pi as any).typebox; // only for the parameters schema
   (pi as any).registerTool({
@@ -68,7 +68,7 @@ export default function (pi: ExtensionAPI) {
       let out: any;
       try { out = JSON.parse(line); } catch { /* fall through */ }
       if (typeof out?.result === "string") return { content: [{ type: "text", text: out.result }], details: {} };
-      throw new Error(typeof out?.deny === "string" ? out.deny : `forge show failed: ${(done.stderr || done.stdout || "no output").trim().slice(0, 400)}`);
+      throw new Error(typeof out?.deny === "string" ? out.deny : `show failed: ${(done.stderr || done.stdout || "no output").trim().slice(0, 400)}`);
     },
   });
 
@@ -80,13 +80,13 @@ export default function (pi: ExtensionAPI) {
       const commands = blocks ? commandsOf(blocks) : [];
       if (blocks && commands.length === 0) return;
       const message = blocks ? asking(commands) : UNREAD;
-      if (!ctx.hasUI) return { block: true, reason: `forge show will not run commands with nobody to ask. ${message}` };
-      if (await ctx.ui.confirm("forge show", message)) return;
+      if (!ctx.hasUI) return { block: true, reason: `show will not run commands with nobody to ask. ${message}` };
+      if (await ctx.ui.confirm("show", message)) return;
       return { block: true, reason: "The person declined the pane's commands." };
     });
   }
 
-  // Every turn, content-guarded: the same pattern as routing.ts.
+  // Every turn, added only when the prompt does not hold it yet.
   pi.on("before_agent_start", async (event: any) => {
     // omp passes the system prompt as string[] blocks, plain pi as a string: append a block, don't join them.
     if (Array.isArray(event.systemPrompt)) {

@@ -1,8 +1,8 @@
-// forge's show tool for Claude Code: registers mcp__forge__show, hands each call to show/show.mjs, and tells the
+// The show tool for Claude Code: registers mcp__show__show, hands each call to show/show.mjs, and tells the
 // model to draw without being asked. Only inside the Herdr desktop app (HC_TERMINAL_ID): elsewhere it does nothing.
-const TOOL = 'mcp__forge__show'
+const TOOL = 'mcp__show__show'
 export const PATHS = 'PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"'
-// The block shapes and the Drawing results rule below are repeated, for bots that cannot load this module, in openmausbot/forge-show/SKILL.md: change both. pi/extensions/show.ts imports them from here.
+// The block shapes and the Drawing results rule below are repeated, for bots that cannot load this module, in openmausbot/show/SKILL.md: change both. pi/extensions/show.ts imports them from here.
 export const SPEC = {
   name: 'show',
   description: [
@@ -31,7 +31,7 @@ export const SPEC = {
   isDeferred: false,
 }
 export const DRAWING = {
-  id: 'forge:drawing',
+  id: 'show:drawing',
   scope: 'session',
   text: [
     '# Drawing results',
@@ -49,24 +49,28 @@ const repeats = (b) => { const every = typeof b.every === 'number' ? b.every : u
 const SHOWN = 300
 const whole = (text) => text.length <= SHOWN ? text : `${text.slice(0, SHOWN)} … (${text.length - SHOWN} more characters)`
 export const described = (b) => whole(JSON.stringify(b.command)) + (repeats(b) === undefined ? '' : ` (repeats every ${repeats(b)} s)`)
-export const UNREAD = 'forge show could not read this call’s blocks to check for commands.'
+export const UNREAD = 'show could not read this call’s blocks to check for commands.'
 export const asking = (commands) => `The pane will run ${commands.length} command(s): ${commands.map(described).join(' ; ')}`
 
-// Claude Code loads one hooks module per plugin and one hook per event without a matcher: hooks/forge.js is that module.
-// It registers showStart and showCompose (shared events) itself, and registerShow the tool's own hooks.
-export async function showStart($, e, next) {
-  if (await inApp($)) await $.tool.register(SPEC).catch(() => undefined)
-  return next(e)
-}
+// Starts the show watcher (show/show.mjs watch) on the machine that opted in with install.sh --watch, in any terminal.
+// Detached with its output closed, so it never holds up a session start.
+const WATCH = `[ ! -f "\${SHOW_DIR:-$HOME/.cache/show}/watch-on" ] || ( ${PATHS} node "$1" watch --ensure </dev/null >/dev/null 2>&1 & )`
 
-export async function showCompose($, e, next) {
-  const composed = await next(e)
-  if (!(await inApp($))) return composed
-  return { ...composed, sections: [...composed.sections.filter((s) => s.id !== DRAWING.id), DRAWING] }
-}
+// Claude Code loads one hooks module per plugin, this one: hooks/claude-hooks.json names it.
+export function register(on) {
+  on('session.start', async ($, e, next) => {
+    if (await inApp($)) await $.tool.register(SPEC).catch(() => undefined)
+    await $.process.run(['sh', '-c', WATCH, 'sh', `${$.plugin.root}/show/show.mjs`], { timeoutMs: 5000 }).catch(() => undefined)
+    return next(e)
+  })
 
-export function registerShow(on) {
-  // A view that runs commands asks first; the rest only writes forge's cache and splits a pane.
+  on('prompt.compose', async ($, e, next) => {
+    const composed = await next(e)
+    if (!(await inApp($))) return composed
+    return { ...composed, sections: [...composed.sections.filter((s) => s.id !== DRAWING.id), DRAWING] }
+  })
+
+  // A view that runs commands asks first; the rest only writes its own cache and splits a pane.
   // If the blocks cannot be found on the event, ask: never allow what could not be inspected.
   on('tool.check', { tool: TOOL }, async (_$, e, next) => {
     const blocks = Array.isArray(e?.input?.blocks) ? e.input.blocks : Array.isArray(e?.blocks) ? e.blocks : undefined
@@ -77,7 +81,7 @@ export function registerShow(on) {
     // Allow without a prompt, but never over a deny from the person's rules or another plugin.
     const beneath = await next(e)
     return beneath?.decision === 'deny' ? beneath : { decision: 'allow' }
-  }).catch(() => ({ decision: 'ask', reason: 'forge show could not check this call for commands.' }))
+  }).catch(() => ({ decision: 'ask', reason: 'show could not check this call for commands.' }))
 
   // why tool.run and not tool.call: a hook that answers at tool.call skips the permission check above.
   on('tool.run', { tool: TOOL }, async ($, e) => {
@@ -89,6 +93,6 @@ export function registerShow(on) {
       if (typeof out.deny === 'string') return { deny: out.deny }
       if (typeof out.result === 'string') return { result: out.result }
     } catch { /* fall through */ }
-    return { deny: `forge show failed: ${(done.stderr || done.stdout || 'no output').trim().slice(0, 400)}` }
-  }).catch((_$, _e, next) => ({ deny: `forge show failed: ${String(next?.error?.message ?? next?.error?.kind ?? 'the hook failed').slice(0, 400)}` }))
+    return { deny: `show failed: ${(done.stderr || done.stdout || 'no output').trim().slice(0, 400)}` }
+  }).catch((_$, _e, next) => ({ deny: `show failed: ${String(next?.error?.message ?? next?.error?.kind ?? 'the hook failed').slice(0, 400)}` }))
 }

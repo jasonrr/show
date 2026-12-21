@@ -12,7 +12,7 @@ import { described } from '../hooks/show.js'
 const SHOW = new URL('./show.mjs', import.meta.url).pathname
 const VERSION = String(Math.floor(statSync(SHOW).mtimeMs / 1000))
 const made = []
-const tmp = () => { const d = mkdtempSync(join(tmpdir(), 'forge-show-')); made.push(d); return d }
+const tmp = () => { const d = mkdtempSync(join(tmpdir(), 'show-')); made.push(d); return d }
 after(() => { for (const d of made) rmSync(d, { recursive: true, force: true }) })
 
 test('stemOf', () => assert.equal(stemOf('mbp-dev/T2', 'chart'), 'mbp-dev-t2-chart'))
@@ -76,7 +76,7 @@ const open = (view, env = {}, stdin = JSON.stringify(view)) =>
   spawnSync('node', [SHOW, 'open'], { input: stdin, encoding: 'utf8', env: { ...process.env, ...env } })
 
 test('open denies a bad spec and bad JSON', () => {
-  const env = { FORGE_SHOW_DIR: tmp() }
+  const env = { SHOW_DIR: tmp() }
   const r = open({ pane: 'Bad Name', title: 't', blocks: [] }, env)
   assert.equal(r.status, 0)
   assert.match(JSON.parse(r.stdout).deny, /^at \/pane:/)
@@ -88,7 +88,7 @@ test('open denies a bad spec and bad JSON', () => {
 const stats = { pane: 'chk', title: 't', blocks: [{ type: 'stats', items: [{ label: 'A', value: 1 }] }] }
 
 test('open needs HC_TERMINAL_ID', () => {
-  const env = { ...process.env, FORGE_SHOW_DIR: tmp() }
+  const env = { ...process.env, SHOW_DIR: tmp() }
   delete env.HC_TERMINAL_ID
   const r = spawnSync('node', [SHOW, 'open'], { input: JSON.stringify(stats), encoding: 'utf8', env })
   assert.match(JSON.parse(r.stdout).deny, /HC_TERMINAL_ID is not set/)
@@ -102,7 +102,7 @@ test('open splits a page pane without the helper when the theme is current', () 
   fake('herdr-app', `echo "$*" >> '${log}'\nif [ "$1" = ls ]; then echo '{"spaces":[{"tabs":[{"terminals":[{"terminal":"t1","pane":"p1"}]}]}]}'; else echo '{"pane":"p2","terminal":"t2"}'; fi`)
   fake('defaults', 'echo Dark')
   writeFileSync(join(dir, 'theme.json'), JSON.stringify({ key: 'null|Dark', theme: {}, settings: {} }))
-  const r = open(stats, { FORGE_SHOW_DIR: dir, FORGE_SHOW_PATH_FIRST: bin, HC_TERMINAL_ID: 't1', HOME: tmp() })
+  const r = open(stats, { SHOW_DIR: dir, SHOW_PATH_FIRST: bin, HC_TERMINAL_ID: 't1', HOME: tmp() })
   assert.equal(r.status, 0, r.stderr)
   assert.deepEqual(JSON.parse(r.stdout), { result: 'Opened the chk pane beside this session.' })
   assert.ok(existsSync(join(dir, 't1-chk.html')))
@@ -114,7 +114,7 @@ test('open splits a page pane without the helper when the theme is current', () 
 
 // The helper's answer: askHelper reads only ack.json's id. A shell cp, not a node program, because the fake herdr-app runs
 // it inside the 3000 ms mod.open call, and a node start can take longer than that on a slow machine.
-const fakeAck = (bin) => { writeFileSync(join(bin, 'ack'), '#!/bin/sh\ncp "$FORGE_SHOW_DIR/request.json" "$FORGE_SHOW_DIR/ack.json"\n'); chmodSync(join(bin, 'ack'), 0o755) }
+const fakeAck = (bin) => { writeFileSync(join(bin, 'ack'), '#!/bin/sh\ncp "$SHOW_DIR/request.json" "$SHOW_DIR/ack.json"\n'); chmodSync(join(bin, 'ack'), 0o755) }
 
 const rig = (herdrBody) => {
   const dir = tmp()
@@ -125,7 +125,7 @@ const rig = (herdrBody) => {
   fake('defaults', 'echo Dark')
   fake('hc', `echo "hc $*" >> '${log}'\nif [ "$1" = run ]; then echo '{"address":"t9"}'; fi\nif [ "$1" = get ] && [ "$2" = t9 ]; then echo '{"state":"live","argv":["node","show.mjs","pick"],"exit_code":null,"finished_ms":null}'; elif [ "$1" = get ]; then echo '{"error":{"kind":"not_found"}}' >&2; exit 3; fi`)
   fakeAck(bin)
-  const env = { FORGE_SHOW_DIR: dir, FORGE_SHOW_PATH_FIRST: bin, HC_TERMINAL_ID: 't1', HOME: tmp() }
+  const env = { SHOW_DIR: dir, SHOW_PATH_FIRST: bin, HC_TERMINAL_ID: 't1', HOME: tmp() }
   return { dir, env, calls: () => readFileSync(log, 'utf8'), theme: () => writeFileSync(join(dir, 'theme.json'), JSON.stringify({ key: 'null|Dark', theme: {}, settings: {} })) }
 }
 const logOnly = { pane: 'chk', title: 't', blocks: [{ type: 'log', command: 'echo hi' }] }
@@ -144,17 +144,17 @@ test('open denies a failed pane.split and keeps what opened', () => {
     t.theme()
     const r = open(stats, t.env)
     assert.equal(r.status, 0, r.stderr)
-    assert.match(JSON.parse(r.stdout).deny, /^forge show could not open the pane: /)
+    assert.match(JSON.parse(r.stdout).deny, /^show could not open the pane: /)
     assert.equal(existsSync(join(t.dir, 't1-chk.json')), false)
   }
   const t = rig('echo \'{"error":"nope"}\'')
   t.theme()
-  assert.equal(JSON.parse(open(stats, t.env).stdout).deny, 'forge show could not open the pane: nope')
+  assert.equal(JSON.parse(open(stats, t.env).stdout).deny, 'show could not open the pane: nope')
   const x = rig('exit 1')
   x.theme()
   const r = open(stats, x.env)
   assert.equal(r.status, 0)
-  assert.match(JSON.parse(r.stdout).deny, /^forge show could not open the pane: /)
+  assert.match(JSON.parse(r.stdout).deny, /^show could not open the pane: /)
 })
 
 test('open closes a stale page pane when the view has no page blocks', () => {
@@ -202,7 +202,7 @@ test('open does not close a pane whose terminal id was reused', () => {
 // rig, with `hc get <t> --json` printing `get`: the page terminal hidden (running, no pane in herdr-app ls).
 const hiddenRig = (get) => {
   const t = rig(`echo '{"pane":"p2","terminal":"t2"}'`)
-  const bin = t.env.FORGE_SHOW_PATH_FIRST
+  const bin = t.env.SHOW_PATH_FIRST
   writeFileSync(join(bin, 'hc'), `#!/bin/sh\necho "hc $*" >> '${join(bin, 'log')}'\nif [ "$1" = get ]; then echo '${JSON.stringify(get)}'; fi\nif [ "$1" = run ]; then echo '{"address":"t9"}'; fi\n`)
   return t
 }
@@ -237,7 +237,7 @@ test('open ends a hidden page terminal when the view has no page blocks', () => 
 
 test('open keeps a page pane hc could not check and opens no second pane', () => {
   const t = rig(`echo '{"pane":"p2","terminal":"t2"}'`)
-  const bin = t.env.FORGE_SHOW_PATH_FIRST
+  const bin = t.env.SHOW_PATH_FIRST
   writeFileSync(join(bin, 'hc'), `#!/bin/sh\necho "hc $*" >> '${join(bin, 'log')}'\nif [ "$1" = get ]; then echo 'connection lost' >&2; exit 1; fi\n`)
   t.theme(); seedHidden(t)
   const r = open(stats, t.env)
@@ -257,11 +257,11 @@ t4) echo '{"error":{"kind":"not_found"}}' >&2; exit 3 ;;
 *) echo 'connection lost' >&2; exit 1 ;;
 esac`)
   chmodSync(join(bin, 'hc'), 0o755)
-  const prev = process.env.FORGE_SHOW_PATH_FIRST
-  process.env.FORGE_SHOW_PATH_FIRST = bin
+  const prev = process.env.SHOW_PATH_FIRST
+  process.env.SHOW_PATH_FIRST = bin
   try {
     assert.deepEqual(['t1', 't2', 't3', 't4', 't5'].map((t) => runs(t, ['serve', 's'])), ['yes', 'no', 'no', 'no', 'unknown'])
-  } finally { if (prev === undefined) delete process.env.FORGE_SHOW_PATH_FIRST; else process.env.FORGE_SHOW_PATH_FIRST = prev }
+  } finally { if (prev === undefined) delete process.env.SHOW_PATH_FIRST; else process.env.SHOW_PATH_FIRST = prev }
 })
 
 test('hidden says this copy understands hidden page terminals', () => {
@@ -311,7 +311,7 @@ test('open asks a choice in a floating window', () => {
 test('open asks a choice in a floating window when a new node start is slow', () => {
   const t = rig('if [ "$2" = mod.open ]; then ack; fi')
   t.theme()
-  const bin = t.env.FORGE_SHOW_PATH_FIRST
+  const bin = t.env.SHOW_PATH_FIRST
   writeFileSync(join(bin, 'node'), `#!/bin/sh\nsleep 4\nexec '${process.execPath}' "$@"\n`)
   chmodSync(join(bin, 'node'), 0o755)
   const r = open(choice, t.env)
@@ -337,7 +337,7 @@ test('pick reads only its snapshot and deletes it; preview ignores bad indexes',
   chmodSync(join(bin, 'fzf'), 0o755)
   const file = join(dir, 'x.ask-1-0.json')
   const snap = { pane: 'p', title: 't', terminal: 't1', block: { type: 'choice', options: [{ label: 'A', preview: 'pa' }, { label: 'B' }] } }
-  const run = (...args) => spawnSync('node', [SHOW, ...args], { encoding: 'utf8', env: { ...process.env, FORGE_SHOW_DIR: tmp(), FORGE_SHOW_PATH_FIRST: bin } })
+  const run = (...args) => spawnSync('node', [SHOW, ...args], { encoding: 'utf8', env: { ...process.env, SHOW_DIR: tmp(), SHOW_PATH_FIRST: bin } })
   writeFileSync(file, JSON.stringify(snap))
   assert.equal(run('preview', file, '0').stdout, 'pa\n')
   for (const i of ['1', '9', 'x', '-1', 'length']) assert.equal(run('preview', file, i).stdout, '')
@@ -348,8 +348,8 @@ test('pick reads only its snapshot and deletes it; preview ignores bad indexes',
 test('open denies and kills the picker when the float does not open', () => {
   const t = rig('true')
   t.theme()
-  const r = open(choice, { ...t.env, FORGE_SHOW_ACK_MS: '300' })
-  assert.match(JSON.parse(r.stdout).deny, /^forge show could not open the question window/)
+  const r = open(choice, { ...t.env, SHOW_ACK_MS: '300' })
+  assert.match(JSON.parse(r.stdout).deny, /^show could not open the question window/)
   assert.match(t.calls(), /hc kill t9/)
 })
 
@@ -357,9 +357,9 @@ test('open keeps the log panes when the question window fails', () => {
   const t = rig('if [ "$2" = mod.open ]; then true; else echo \'{"pane":"p2","terminal":"t2"}\'; fi')
   t.theme()
   const view = { pane: 'ask', title: 't', blocks: [choice.blocks[0], logOnly.blocks[0]] }
-  const r = open(view, { ...t.env, FORGE_SHOW_ACK_MS: '300' })
+  const r = open(view, { ...t.env, SHOW_ACK_MS: '300' })
   assert.equal(r.status, 0, r.stderr)
-  assert.equal(JSON.parse(r.stdout).result, 'Opened the ask pane beside this session. The question window could not be opened (is the forge-show helper mod installed? run scripts/install-herdr-mod.sh).')
+  assert.equal(JSON.parse(r.stdout).result, 'Opened the ask pane beside this session. The question window could not be opened (is the show helper mod installed? run bash install.sh).')
   assert.match(t.calls(), /hc kill t9/)
   assert.match(t.calls(), /do pane\.split/)
   assert.deepEqual(readdirSync(t.dir).filter((f) => f.includes('.ask-')), [])
@@ -391,13 +391,13 @@ test('page writes a folder in the working folder and calls nothing from Herdr', 
   const bin = tmp()
   const log = join(bin, 'log')
   for (const name of ['herdr-app', 'hc', 'terminal-browser']) { writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $*" >> '${log}'\n`); chmodSync(join(bin, name), 0o755) }
-  const r = page({ ...stats, cwd: tmp() }, { env: { FORGE_SHOW_PATH_FIRST: bin, HC_TERMINAL_ID: '' } })
+  const r = page({ ...stats, cwd: tmp() }, { env: { SHOW_PATH_FIRST: bin, HC_TERMINAL_ID: '' } })
   assert.equal(r.status, 0, r.stderr)
-  assert.equal(r.out.result, 'Wrote the page folder .forge-show/chk. Now call show_html with path ".forge-show/chk", live true and a title.')
-  const dir = join(r.cwd, '.forge-show', 'chk')
+  assert.equal(r.out.result, 'Wrote the page folder .show/chk. Now call show_html with path ".show/chk", live true and a title.')
+  const dir = join(r.cwd, '.show', 'chk')
   assert.match(readFileSync(join(dir, 'index.html'), 'utf8'), /index\.v\.js/)
   assert.match(readFileSync(join(dir, 'index.v.js'), 'utf8'), /^window\.__v="[0-9a-f]{12}"$/)
-  assert.equal(readFileSync(join(r.cwd, '.forge-show', '.gitignore'), 'utf8'), '*\n')
+  assert.equal(readFileSync(join(r.cwd, '.show', '.gitignore'), 'utf8'), '*\n')
   assert.ok(!existsSync(log), 'no Herdr program may run')
 })
 
@@ -405,7 +405,7 @@ test('page denies a diff whose git command fails and writes nothing', () => {
   const r = page({ pane: 'd', title: 'T', blocks: [{ type: 'diff', repo: join(tmp(), 'no-such-repo') }] })
   assert.equal(r.status, 0, r.stderr)
   assert.match(r.out.deny, /^at blocks\[0\]: the diff failed: /)
-  assert.ok(!existsSync(join(r.cwd, '.forge-show')))
+  assert.ok(!existsSync(join(r.cwd, '.show')))
 })
 
 test('page reads the view from a file argument', () => {
@@ -413,14 +413,14 @@ test('page reads the view from a file argument', () => {
   writeFileSync(file, JSON.stringify(stats))
   const r = page(stats, { args: [file], stdin: '' })
   assert.match(r.out.result, /^Wrote the page folder/)
-  assert.ok(existsSync(join(r.cwd, '.forge-show', 'chk', 'index.html')))
+  assert.ok(existsSync(join(r.cwd, '.show', 'chk', 'index.html')))
 })
 
 test('page denies a block a folder cannot hold and writes nothing; it denies bad specs, bad JSON and an unreadable file', () => {
   const view = (block) => ({ pane: 'a', title: 'T', blocks: [{ type: 'stats', items: [{ label: 'A', value: 1 }] }, block] })
   const denied = page(view({ type: 'log', command: 'date' }))
   assert.match(denied.out.deny, /^at blocks\[1\]: a page folder cannot hold a log block/)
-  assert.ok(!existsSync(join(denied.cwd, '.forge-show')), 'a refused block type writes nothing')
+  assert.ok(!existsSync(join(denied.cwd, '.show')), 'a refused block type writes nothing')
   assert.match(page(view({ type: 'choice', options: [{ label: 'a' }, { label: 'b' }] })).out.deny, /cannot hold a choice block/)
   assert.match(page(view({ type: 'confirm', summary: 's' })).out.deny, /cannot hold a confirm block/)
   assert.match(page(view({ type: 'table', command: 'echo []' })).out.deny, /^at blocks\[1\]: a page folder cannot run a command/)
@@ -429,12 +429,12 @@ test('page denies a block a folder cannot hold and writes nothing; it denies bad
   assert.match(page(stats, { args: [join(tmp(), 'missing.json')], stdin: '' }).out.deny, /^cannot read /)
 })
 
-test('page denies, with exit 0, when .forge-show cannot be a folder', () => {
+test('page denies, with exit 0, when .show cannot be a folder', () => {
   const cwd = tmp()
-  writeFileSync(join(cwd, '.forge-show'), 'a file in the way')
+  writeFileSync(join(cwd, '.show'), 'a file in the way')
   const r = page(stats, { cwd })
   assert.equal(r.status, 0, r.stderr)
-  assert.match(r.out.deny, /^cannot write \.forge-show\/chk: /)
+  assert.match(r.out.deny, /^cannot write \.show\/chk: /)
 })
 
 const PICTURE = /^p\d+(-before|-after)?-[0-9a-f]{8}(\.[A-Za-z0-9]{1,5})?$/
@@ -450,7 +450,7 @@ test('page copies local pictures beside the page and never writes a file URL', (
   ] }
   const r = page(view)
   assert.match(r.out.result, /^Wrote the page folder/)
-  const dir = join(r.cwd, '.forge-show', 'pics')
+  const dir = join(r.cwd, '.show', 'pics')
   const copied = readdirSync(dir).filter((n) => PICTURE.test(n)).sort()
   assert.equal(copied.length, 3)
   const [one, after, before] = [copied.find((n) => /^p0-[0-9a-f]{8}\.png$/.test(n)), copied.find((n) => /^p1-after-[0-9a-f]{8}$/.test(n)), copied.find((n) => /^p1-before-[0-9a-f]{8}\.jpg$/.test(n))]
@@ -469,7 +469,7 @@ test('page shows a re-rendered picture: new name, new version, the old copy remo
   const cwd = tmp()
   const plot = join(tmp(), 'plot.png')
   const view = { pane: 'plot', title: 'T', blocks: [{ type: 'image', path: plot }] }
-  const dir = join(cwd, '.forge-show', 'plot')
+  const dir = join(cwd, '.show', 'plot')
   writeFileSync(plot, 'first')
   page(view, { cwd })
   const first = readdirSync(dir).filter((n) => PICTURE.test(n))
@@ -486,7 +486,7 @@ test('page shows a re-rendered picture: new name, new version, the old copy remo
 test('page denies a picture it cannot read', () => {
   const r = page({ pane: 'gone', title: 'T', blocks: [{ type: 'image', path: join(tmp(), 'nope.png') }] })
   assert.match(r.out.deny, /^at blocks\[0\]: could not copy the picture/)
-  assert.ok(!existsSync(join(r.cwd, '.forge-show')), 'an unreadable picture writes nothing')
+  assert.ok(!existsSync(join(r.cwd, '.show')), 'an unreadable picture writes nothing')
 })
 
 test('page rejects special picture files without waiting for a writer', () => {
@@ -496,7 +496,7 @@ test('page rejects special picture files without waiting for a writer', () => {
   const r = spawnSync('node', [SHOW, 'page'], { cwd, timeout: 2000, encoding: 'utf8', input: JSON.stringify({ pane: 'fifo', title: 'T', blocks: [{ type: 'compare', before: 'https://example.com/a.png', after: fifo }] }) })
   assert.equal(r.status, 0, r.error?.message)
   assert.match(JSON.parse(r.stdout).deny, /regular file/)
-  assert.ok(!existsSync(join(cwd, '.forge-show')))
+  assert.ok(!existsSync(join(cwd, '.show')))
 })
 
 test('page finishes rendering before writing pictures', () => {
@@ -505,20 +505,20 @@ test('page finishes rendering before writing pictures', () => {
   writeFileSync(picture, 'plot')
   const view = { pane: 'render', title: 'T', blocks: [{ type: 'image', path: picture }, { type: 'sequence', messages: [{ from: 'a', to: 'b', note: { toString: 1 } }] }] }
   assert.match(page(view, { cwd }).out.deny, /note/)
-  assert.ok(!existsSync(join(cwd, '.forge-show')))
+  assert.ok(!existsSync(join(cwd, '.show')))
   view.blocks.pop()
   // A circular value fails to render on every Node; a deeply nested one only overflowed older ones.
   const extra = {}
   extra.self = extra
   view.blocks[0].extra = extra
   assert.match(pageFolder(view, cwd).deny, /cannot render/)
-  assert.ok(!existsSync(join(cwd, '.forge-show')))
+  assert.ok(!existsSync(join(cwd, '.show')))
 })
 
 test('page cleans up picture copies and temporary files after a failed page write', () => {
   for (const target of ['index.html', 'index.v.js']) {
     const cwd = tmp()
-    const dir = join(cwd, '.forge-show', 'broken')
+    const dir = join(cwd, '.show', 'broken')
     mkdirSync(join(dir, target), { recursive: true })
     writeFileSync(join(dir, 'keep.txt'), 'keep')
     const picture = join(tmp(), 'plot.png')
@@ -526,7 +526,7 @@ test('page cleans up picture copies and temporary files after a failed page writ
     const r = page({ pane: 'broken', title: 'T', blocks: [{ type: 'image', path: picture }] }, { cwd })
     assert.match(r.out.deny, /cannot write/)
     assert.deepEqual(readdirSync(dir).sort(), [target, 'keep.txt'].sort())
-    assert.deepEqual(readdirSync(join(cwd, '.forge-show')).sort(), ['.gitignore', 'broken'])
+    assert.deepEqual(readdirSync(join(cwd, '.show')).sort(), ['.gitignore', 'broken'])
     assert.equal(readFileSync(join(dir, 'keep.txt'), 'utf8'), 'keep')
   }
 })
@@ -538,7 +538,7 @@ test('page restores the previous files if publishing fails partway through', (t)
     writeFileSync(picture, 'first')
     const view = { pane: 'rollback', title: 'T', blocks: [{ type: 'image', path: picture }] }
     if (existing) assert.ok(pageFolder(view, cwd).result)
-    const dir = join(cwd, '.forge-show', 'rollback')
+    const dir = join(cwd, '.show', 'rollback')
     mkdirSync(dir, { recursive: true })
     const snapshot = () => readdirSync(dir).sort().map((name) => [name, readFileSync(join(dir, name)), statSync(join(dir, name)).mtimeMs])
     const original = snapshot()
@@ -569,7 +569,7 @@ test('page can update when hard links are unsupported', (t) => {
   syncBuiltinESMExports()
   try {
     assert.ok(pageFolder({ ...stats, title: 'changed' }, cwd).result)
-    const dir = join(cwd, '.forge-show', stats.pane)
+    const dir = join(cwd, '.show', stats.pane)
     assert.match(readFileSync(join(dir, 'index.html'), 'utf8'), /changed/)
     assert.deepEqual(readdirSync(dir).sort(), ['index.html', 'index.v.js'])
   } finally {
@@ -580,7 +580,7 @@ test('page can update when hard links are unsupported', (t) => {
 
 test('page rejects a FIFO version file without blocking', () => {
   const cwd = tmp()
-  const dir = join(cwd, '.forge-show', stats.pane)
+  const dir = join(cwd, '.show', stats.pane)
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'index.html'), 'previous')
   assert.equal(spawnSync('mkfifo', [join(dir, 'index.v.js')]).status, 0)
@@ -602,11 +602,11 @@ test('page reads every picture before creating a folder or changing an existing 
   const denied = { ...view, blocks: [...view.blocks, { type: 'compare', before, after: missing }] }
   const first = page(denied)
   assert.match(first.out.deny, /^at blocks\[1\]: could not copy the picture/)
-  assert.ok(!existsSync(join(first.cwd, '.forge-show')), 'earlier readable pictures must not be copied')
+  assert.ok(!existsSync(join(first.cwd, '.show')), 'earlier readable pictures must not be copied')
 
   const cwd = tmp()
   assert.ok(page(view, { cwd }).out.result)
-  const dir = join(cwd, '.forge-show', 'pics')
+  const dir = join(cwd, '.show', 'pics')
   const snapshot = () => readdirSync(dir).sort().map((name) => [name, readFileSync(join(dir, name)), statSync(join(dir, name)).mtimeMs])
   const original = snapshot()
   writeFileSync(plot, 'changed')
@@ -618,15 +618,15 @@ test('page reads every picture before creating a folder or changing an existing 
 test('page leaves an unchanged page alone, rewrites a changed one, and says a later write is an update', () => {
   const cwd = tmp()
   page(stats, { cwd })
-  const html = join(cwd, '.forge-show', 'chk', 'index.html')
-  const vjs = join(cwd, '.forge-show', 'chk', 'index.v.js')
+  const html = join(cwd, '.show', 'chk', 'index.html')
+  const vjs = join(cwd, '.show', 'chk', 'index.v.js')
   const old = new Date(Date.now() - 60_000)
   utimesSync(html, old, old)
   utimesSync(vjs, old, old)
   // Read the times back: utimes does not store a whole-millisecond Date exactly on APFS.
   const stamped = { html: statSync(html).mtimeMs, vjs: statSync(vjs).mtimeMs }
   const again = page(stats, { cwd })
-  assert.equal(again.out.result, 'Updated the page folder .forge-show/chk. A live card of it reloads by itself. Only if this conversation has no card for it, call show_html with path ".forge-show/chk", live true and a title.')
+  assert.equal(again.out.result, 'Updated the page folder .show/chk. A live card of it reloads by itself. Only if this conversation has no card for it, call show_html with path ".show/chk", live true and a title.')
   assert.equal(statSync(html).mtimeMs, stamped.html, 'an unchanged page is not rewritten')
   assert.equal(statSync(vjs).mtimeMs, stamped.vjs)
   const before = readFileSync(vjs, 'utf8')
@@ -673,7 +673,7 @@ esac`)
   fake('herdr-app', `echo "$*" >> '${log}'\necho '{"pane":"p5"}'`)
   if (o.stat) fake('stat', o.stat)
   fake('terminal-browser', o.browser ?? 'exec sleep 30') // exec: a killed sh must not leave sleep holding the test's stdout pipe
-  const env = { ...process.env, FORGE_SHOW_DIR: dir, FORGE_SHOW_PATH_FIRST: bin }
+  const env = { ...process.env, SHOW_DIR: dir, SHOW_PATH_FIRST: bin }
   const args = [SHOW, 'mirror', 'mbp', 't5-chk', 'mbp/t5']
   return {
     remote, local, bin, record: join(local, 't5-chk.hidden'), ready: join(local, 't5-chk.ready'),
@@ -749,7 +749,7 @@ test('mirror retries a picture it could not copy until the copy lands', () => {
   // The first picture read fails (a dropped connection); the page itself never changes. get: live, live, then finished.
   const m = mirrorRig({
     // The retry copies the local version first, to compare with the one after it.
-    picture: (bin) => `c=$(cat '${bin}/c' 2>/dev/null || echo 0); c=$((c+1)); echo $c > '${bin}/c'; [ $c -gt 1 ] || exit 1; [ $c -gt 2 ] || cp "$FORGE_SHOW_DIR/remote/mbp/t5-chk.v.js" '${bin}/first'; base64 < "$8"`,
+    picture: (bin) => `c=$(cat '${bin}/c' 2>/dev/null || echo 0); c=$((c+1)); echo $c > '${bin}/c'; [ $c -gt 1 ] || exit 1; [ $c -gt 2 ] || cp "$SHOW_DIR/remote/mbp/t5-chk.v.js" '${bin}/first'; base64 < "$8"`,
     get: () => `case $n in 1|2) echo '{"state":"live","argv":["node","x","serve","t5-chk"],"exit_code":null,"finished_ms":null}' ;; *) echo '{"state":"exited","argv":["node","x","serve","t5-chk"],"exit_code":0,"finished_ms":9}' ;; esac`,
   })
   const r = m.run()
@@ -833,14 +833,14 @@ test('mirror cancels its in-flight picture command when closed', async () => {
 })
 
 test('mirror refuses a bad machine or stem', () => {
-  const r = spawnSync('node', [SHOW, 'mirror', 'a b', 't5-chk', 'x/t5'], { encoding: 'utf8', env: { ...process.env, FORGE_SHOW_DIR: tmp() } })
+  const r = spawnSync('node', [SHOW, 'mirror', 'a b', 't5-chk', 'x/t5'], { encoding: 'utf8', env: { ...process.env, SHOW_DIR: tmp() } })
   assert.notEqual(r.status, 0)
 })
 
 const created = (terminal, argv) => JSON.stringify({ jsonrpc: '2.0', method: 'event', params: { type: 'created', terminal, seq: 1, data: { address: terminal, argv } } })
 
 test('serveOf finds a remote page serve and nothing else', () => {
-  assert.deepEqual(serveOf(created('mbp-dev/t5', ['node', '/p/forge/show/show.mjs', 'serve', 't5-chk'])), { machine: 'mbp-dev', stem: 't5-chk', serve: 'mbp-dev/t5', script: '/p/forge/show/show.mjs' })
+  assert.deepEqual(serveOf(created('mbp-dev/t5', ['node', '/p/show/show/show.mjs', 'serve', 't5-chk'])), { machine: 'mbp-dev', stem: 't5-chk', serve: 'mbp-dev/t5', script: '/p/show/show/show.mjs' })
   assert.equal(serveOf(created('t5', ['node', '/p/show/show.mjs', 'serve', 't5-chk'])), null) // this machine
   assert.equal(serveOf(created('mbp-dev/t5', ['node', '/p/show/show.mjs', 'log', 't5-chk', '0'])), null)
   assert.equal(serveOf(created('mbp-dev/t5', ['node', '/p/show/show.mjs', 'serve', '../etc'])), null)
@@ -875,7 +875,7 @@ get) case "$2" in
 esac`)
   fake('herdr-app', `echo "$*" >> '${log}'\n${herdrBody}`)
   fakeAck(bin)
-  const env = { ...process.env, FORGE_SHOW_DIR: dir, FORGE_SHOW_PATH_FIRST: bin, FORGE_SHOW_ACK_MS: '300', FORGE_SHOW_READY_MS: '300', FORGE_SHOW_RETRY_MS: '300', FORGE_SHOW_HIDE_MS: '600' }
+  const env = { ...process.env, SHOW_DIR: dir, SHOW_PATH_FIRST: bin, SHOW_ACK_MS: '300', SHOW_READY_MS: '300', SHOW_RETRY_MS: '300', SHOW_HIDE_MS: '600' }
   const record = join(local, 't5-chk.hidden')
   const seed = () => { mkdirSync(local, { recursive: true }); writeFileSync(record, JSON.stringify({ serve: 'mbp/t5', script: '/r/show/show.mjs' })) }
   return { dir, record, seed, calls: () => (existsSync(log) ? readFileSync(log, 'utf8') : ''), run: () => spawnSync('node', [SHOW, 'watch', VERSION], { encoding: 'utf8', timeout: 15000, env }) }
@@ -924,7 +924,7 @@ test('watch hides nothing and ends the mirror when no window acks, or the browse
     assert.match(w.calls(), /hc kill t9\n/)
     assert.doesNotMatch(w.calls(), /terminal.park/)
     assert.ok(!existsSync(w.record))
-    assert.match(r.stdout, new RegExp(`forge show: mbp/t5: ${reasons[i].source}; left as a pane`))
+    assert.match(r.stdout, new RegExp(`show: mbp/t5: ${reasons[i].source}; left as a pane`))
   }
 })
 
@@ -967,7 +967,7 @@ test('watch preserves an existing mirror when its status is unknown', () => {
 })
 
 test('watch retries recovery when an existing mirror status is unknown', () => {
-  const w = watchRig([snapshot([{ address: 't9', state: 'live', argv: mirrorT9.argv }])], acks, { hold: 2, mirror: `n=$(cat "$FORGE_SHOW_DIR/m" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$FORGE_SHOW_DIR/m"; if [ $n -le 2 ]; then exit 1; fi; echo '${JSON.stringify(mirrorT9)}'` })
+  const w = watchRig([snapshot([{ address: 't9', state: 'live', argv: mirrorT9.argv }])], acks, { hold: 2, mirror: `n=$(cat "$SHOW_DIR/m" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$SHOW_DIR/m"; if [ $n -le 2 ]; then exit 1; fi; echo '${JSON.stringify(mirrorT9)}'` })
   w.seed()
   w.run()
   assert.doesNotMatch(w.calls(), /hc run /)
@@ -998,7 +998,7 @@ test('watch retries a hidden page while its machine is unreachable', () => {
 test('watch retries a hidden page whose reopened window failed to show', () => {
   // The first mod.open is never acked, the second is; terminal.keep fails, so the record stays. The mirror is gone
   // once killed, until the next hc run starts one.
-  const w = watchRig([snapshot([])], `if [ "$2" = mod.open ]; then c=$(cat "$FORGE_SHOW_DIR/c" 2>/dev/null || echo 0); c=$((c+1)); echo $c > "$FORGE_SHOW_DIR/c"; [ $c -gt 2 ] && ack; fi; true`, {
+  const w = watchRig([snapshot([])], `if [ "$2" = mod.open ]; then c=$(cat "$SHOW_DIR/c" 2>/dev/null || echo 0); c=$((c+1)); echo $c > "$SHOW_DIR/c"; [ $c -gt 2 ] && ack; fi; true`, {
     hold: 3,
     mirror: `l="$(dirname "$0")/log"; if [ $(grep -c 'hc kill t9' "$l") -ge $(grep -c '^hc run' "$l") ]; then echo '{"error":{"kind":"not_found"}}' >&2; exit 3; fi; echo '${JSON.stringify(mirrorT9)}'`,
   })
@@ -1019,7 +1019,7 @@ test('watch recovers a page whose record a dead watcher left on hold', () => {
 test('watch keeps a hidden page alive when it cannot give the pane back and its window never shows', () => {
   const w = watchRig([snapshot([])], `if [ "$2" = terminal.keep ]; then echo '{"error":"no"}'; fi`, {
     mirror: `if grep -q 'hc kill t9' "$(dirname "$0")/log"; then echo '{"error":{"kind":"not_found"}}' >&2; exit 3; fi; echo '${JSON.stringify(mirrorT9)}'`,
-    kill: `if [ "$2" = t9 ]; then if [ -e "$FORGE_SHOW_DIR/remote/mbp/t5-chk.hidden" ]; then echo 'record present' >> "$(dirname "$0")/log"; else echo 'record absent' >> "$(dirname "$0")/log"; fi; fi`,
+    kill: `if [ "$2" = t9 ]; then if [ -e "$SHOW_DIR/remote/mbp/t5-chk.hidden" ]; then echo 'record present' >> "$(dirname "$0")/log"; else echo 'record absent' >> "$(dirname "$0")/log"; fi; fi`,
   })
   w.seed()
   w.run()
@@ -1040,13 +1040,13 @@ test('watch leaves a hidden page alone when its mirror still runs, and forgets o
   assert.ok(!existsSync(gone.record))
 })
 
-// hc get forge-show-watch prints `get` (null: hc says no such terminal); logs every call.
+// hc get show-watch prints `get` (null: hc says no such terminal); logs every call.
 const ensureRig = (get, marker = true) => {
   const dir = tmp(), bin = tmp(), log = join(bin, 'log')
   if (marker) writeFileSync(join(dir, 'watch-on'), '')
   writeFileSync(join(bin, 'hc'), `#!/bin/sh\necho "hc $*" >> '${log}'\nif [ "$1" = get ]; then ${get ? `echo '${JSON.stringify(get)}'` : `echo '{"error":{"kind":"not_found"}}' >&2; exit 3`}; fi\nif [ "$1" = run ]; then echo '{"address":"t8"}'; fi\n`)
   chmodSync(join(bin, 'hc'), 0o755)
-  const r = spawnSync('node', [SHOW, 'watch', '--ensure'], { encoding: 'utf8', env: { ...process.env, FORGE_SHOW_DIR: dir, FORGE_SHOW_PATH_FIRST: bin } })
+  const r = spawnSync('node', [SHOW, 'watch', '--ensure'], { encoding: 'utf8', env: { ...process.env, SHOW_DIR: dir, SHOW_PATH_FIRST: bin } })
   return { out: r.stdout.trim(), calls: existsSync(log) ? readFileSync(log, 'utf8') : '' }
 }
 const watcherOf = (argv) => ({ state: 'live', argv, exit_code: null, finished_ms: null })
@@ -1055,17 +1055,17 @@ test('watch --ensure starts the watcher only where the marker is, and replaces o
   assert.deepEqual(ensureRig(null, false), { out: 'off', calls: '' })
   const fresh = ensureRig(null)
   assert.equal(fresh.out, 'started')
-  assert.ok(fresh.calls.includes(`hc run --bg --json --no-notify --rm --outlive-parent --name forge-show-watch node ${SHOW} watch ${VERSION}\n`))
+  assert.ok(fresh.calls.includes(`hc run --bg --json --no-notify --rm --outlive-parent --name show-watch node ${SHOW} watch ${VERSION}\n`))
   // Claude, Codex and omp each have their own copy: the same version from another path is left running.
   const other = join(tmp(), 'show.mjs'); writeFileSync(other, '')
-  assert.deepEqual(ensureRig(watcherOf(['node', other, 'watch', VERSION])), { out: 'running', calls: 'hc get forge-show-watch --json\n' })
+  assert.deepEqual(ensureRig(watcherOf(['node', other, 'watch', VERSION])), { out: 'running', calls: 'hc get show-watch --json\n' })
   assert.equal(ensureRig(watcherOf(['node', SHOW, 'watch', '99999999999'])).out, 'running') // never downgrade
   const lost = ensureRig(watcherOf(['node', '/no/such/show.mjs', 'watch', VERSION])) // its worktree was removed
-  assert.match(lost.calls, /hc kill forge-show-watch\n/)
-  assert.ok(lost.calls.includes(`--name forge-show-watch node ${SHOW} watch ${VERSION}\n`))
+  assert.match(lost.calls, /hc kill show-watch\n/)
+  assert.ok(lost.calls.includes(`--name show-watch node ${SHOW} watch ${VERSION}\n`))
   const old = ensureRig(watcherOf(['node', '/old/show/show.mjs', 'watch', '0.0.1']))
-  assert.match(old.calls, /hc kill forge-show-watch\n/)
-  assert.ok(old.calls.includes(`--name forge-show-watch node ${SHOW} watch ${VERSION}\n`))
+  assert.match(old.calls, /hc kill show-watch\n/)
+  assert.ok(old.calls.includes(`--name show-watch node ${SHOW} watch ${VERSION}\n`))
 })
 
 test('watch gives the pane back when the window went in the gap before its hide was recorded', () => {
@@ -1096,13 +1096,13 @@ test('serve starts terminal-browser without its graphics check', () => {
   const bin = tmp()
   writeFileSync(join(bin, 'terminal-browser'), '#!/bin/sh\n[ "$PIXEL_SKIP_GRAPHICS_CHECK" = 1 ]\n')
   chmodSync(join(bin, 'terminal-browser'), 0o755)
-  const r = spawnSync('node', [SHOW, 'serve', 't1-p'], { env: { ...process.env, PIXEL_SKIP_GRAPHICS_CHECK: '', FORGE_SHOW_DIR: tmp(), FORGE_SHOW_PATH_FIRST: bin }, timeout: 10000 })
+  const r = spawnSync('node', [SHOW, 'serve', 't1-p'], { env: { ...process.env, PIXEL_SKIP_GRAPHICS_CHECK: '', SHOW_DIR: tmp(), SHOW_PATH_FIRST: bin }, timeout: 10000 })
   assert.equal(r.status, 0)
 })
 
 test('page warns after successful staging cleanup failure and cleans it on a later unchanged write', (t) => {
   const cwd = tmp()
-  const dir = join(cwd, '.forge-show', stats.pane)
+  const dir = join(cwd, '.show', stats.pane)
   const remove = fs.rmSync
   t.mock.method(fs, 'rmSync', (file, options) => {
     if (String(file).includes('/.write-') && options?.recursive) throw new Error('injected cleanup busy')
@@ -1126,7 +1126,7 @@ test('page warns after successful staging cleanup failure and cleans it on a lat
 test('page reclaims only proven dead safe stages and reports uncertain backups', () => {
   const cwd = tmp()
   assert.ok(pageFolder(stats, cwd).result)
-  const dir = join(cwd, '.forge-show', stats.pane)
+  const dir = join(cwd, '.show', stats.pane)
   const seed = (name, state) => {
     const p = join(dir, '.write-' + name); mkdirSync(p)
     writeFileSync(join(p, 'index.html.old'), 'backup')
@@ -1146,7 +1146,7 @@ test('page reclaims only proven dead safe stages and reports uncertain backups',
 test('page retains failed rollback backups and does not mask publication errors with cleanup errors', (t) => {
   const cwd = tmp()
   assert.ok(pageFolder(stats, cwd).result)
-  const dir = join(cwd, '.forge-show', stats.pane)
+  const dir = join(cwd, '.show', stats.pane)
   const rename = fs.renameSync
   t.mock.method(fs, 'renameSync', (from, to) => {
     if (to === join(dir, 'index.v.js') || String(from).endsWith('.old')) throw new Error('injected rename refusal')
@@ -1164,7 +1164,7 @@ test('page retains failed rollback backups and does not mask publication errors 
 test('page preserves publication error when staging cleanup also fails', (t) => {
   const cwd = tmp()
   assert.ok(pageFolder(stats, cwd).result)
-  const dir = join(cwd, '.forge-show', stats.pane)
+  const dir = join(cwd, '.show', stats.pane)
   const rename = fs.renameSync, remove = fs.rmSync
   t.mock.method(fs, 'renameSync', (from, to) => {
     if (to === join(dir, 'index.v.js') && !String(from).endsWith('.old')) throw new Error('publication refused')
@@ -1187,7 +1187,7 @@ test('page reports stale picture cleanup failures as warnings after publication'
   writeFileSync(picture, 'old')
   const view = { ...stats, blocks: [{ type: 'image', path: picture }] }
   assert.ok(pageFolder(view, cwd).result)
-  const dir = join(cwd, '.forge-show', stats.pane)
+  const dir = join(cwd, '.show', stats.pane)
   const stale = readdirSync(dir).find((n) => n.startsWith('p0-'))
   writeFileSync(picture, 'new')
   const remove = fs.rmSync
@@ -1205,7 +1205,7 @@ test('page reports stale picture cleanup failures as warnings after publication'
 
 test('page warns when stale picture enumeration fails after publication', (t) => {
   const cwd = tmp()
-  const dir = join(cwd, '.forge-show', stats.pane)
+  const dir = join(cwd, '.show', stats.pane)
   const list = fs.readdirSync
   let calls = 0
   t.mock.method(fs, 'readdirSync', (file, options) => {
@@ -1222,9 +1222,9 @@ test('page warns when stale picture enumeration fails after publication', (t) =>
 })
 
 test('helper retries a toggle lost before ack', () => {
-  const t = rig(`if [ "$2" = mod.open ]; then if [ -f "$FORGE_SHOW_DIR/once" ]; then ack; else touch "$FORGE_SHOW_DIR/once"; fi; fi`)
+  const t = rig(`if [ "$2" = mod.open ]; then if [ -f "$SHOW_DIR/once" ]; then ack; else touch "$SHOW_DIR/once"; fi; fi`)
   t.theme()
-  assert.match(JSON.parse(open(choice, { ...t.env, FORGE_SHOW_ACK_MS: '100' }).stdout).result ?? '', /Asked/)
+  assert.match(JSON.parse(open(choice, { ...t.env, SHOW_ACK_MS: '100' }).stdout).result ?? '', /Asked/)
   assert.equal(t.calls().match(/mod.open/g).length, 2)
 })
 
@@ -1233,7 +1233,7 @@ test('pick termination cleans the snapshot and owned fzf', async () => {
     const bin = tmp(), file = join(tmp(), 'ask.json'), pid = join(bin, 'pid')
     writeFileSync(file, JSON.stringify({ pane: 'x', title: 'x', terminal: 't1', block: choice.blocks[0] }))
     writeFileSync(join(bin, 'fzf'), `#!/bin/sh\necho $$ > '${pid}'\nexec sleep 30\n`); chmodSync(join(bin, 'fzf'), 0o755)
-    const child = spawn(process.execPath, [SHOW, 'pick', file], { stdio: 'ignore', env: { ...process.env, FORGE_SHOW_PATH_FIRST: bin } })
+    const child = spawn(process.execPath, [SHOW, 'pick', file], { stdio: 'ignore', env: { ...process.env, SHOW_PATH_FIRST: bin } })
     await waitFor(() => existsSync(pid))
     child.kill(signal)
     await waitFor(() => !existsSync(file), 1500)
@@ -1251,7 +1251,7 @@ test('pick numbered fallback sends valid choice and cancels invalid input or EOF
     const preload = join(bin, 'no-fzf.mjs')
     writeFileSync(preload, `import cp from 'node:child_process'; import { syncBuiltinESMExports } from 'node:module'; const original = cp.spawn; cp.spawn = (file, ...args) => original(file === 'fzf' ? '/no-such-fzf' : file, ...args); syncBuiltinESMExports();`)
     writeFileSync(join(bin, 'hc'), `#!/bin/sh\necho "$*" >> '${calls}'\n`); chmodSync(join(bin, 'hc'), 0o755)
-    const r = spawnSync(process.execPath, ['--import', preload, SHOW, 'pick', file], { input: answer, encoding: 'utf8', timeout: 3000, env: { ...process.env, FORGE_SHOW_PATH_FIRST: bin } })
+    const r = spawnSync(process.execPath, ['--import', preload, SHOW, 'pick', file], { input: answer, encoding: 'utf8', timeout: 3000, env: { ...process.env, SHOW_PATH_FIRST: bin } })
     assert.equal(r.status, 0, r.stderr)
     assert.equal(existsSync(file), false)
     assert.equal(existsSync(calls), answer === '2\n')
@@ -1278,7 +1278,7 @@ test('serve runs command blocks concurrently and caches repo diffs per view', as
   writeFileSync(join(bin, 'git'), `#!/bin/sh\necho ran >> '${diff}'\n`); chmodSync(join(bin, 'git'), 0o755)
   const command = (id) => `touch '${dir}/${id}'; while [ ! -f '${gate}' ]; do sleep .05; done; echo '{"columns":["x"],"rows":[[1]]}'`
   writeFileSync(join(dir, 'x.json'), JSON.stringify({ pane: 'p', terminal: 't1', title: 'x', stamp: 1, blocks: [{ type: 'table', command: command('a'), every: 1 }, { type: 'table', command: command('b'), every: 1 }, { type: 'diff', repo: '/' }] }))
-  const child = spawn(process.execPath, [SHOW, 'serve', 'x'], { stdio: 'ignore', env: { ...process.env, FORGE_SHOW_DIR: dir, FORGE_SHOW_PATH_FIRST: bin } })
+  const child = spawn(process.execPath, [SHOW, 'serve', 'x'], { stdio: 'ignore', env: { ...process.env, SHOW_DIR: dir, SHOW_PATH_FIRST: bin } })
   try {
     await waitFor(() => existsSync(join(dir, 'b')), 2300)
     assert.ok(existsSync(join(dir, 'b')), 'second command starts while first is waiting')
@@ -1289,7 +1289,7 @@ test('serve runs command blocks concurrently and caches repo diffs per view', as
 })
 
 test('helper skips malformed floats instead of inventing dimensions and keys', async () => {
-  const source = readFileSync(new URL('../herdr/mods/forge-show/main.js', import.meta.url), 'utf8').replace(/^import .*;$/gm, '')
+  const source = readFileSync(new URL('../herdr/mods/show/main.js', import.meta.url), 'utf8').replace(/^import .*;$/gm, '')
   const calls = []
   globalThis.__showHelper = { calls, request: { id: 'x', floats: [{ terminal: 'bad' }, { terminal: 'good', key: 'k', width: 640, height: 320 }] } }
   const prefix = `const View = class {}; const home=()=>'/tmp'; const checking=()=>false; const props=()=>({}); const openOverlay=(x)=>globalThis.__showHelper.calls.push(x); const closeOverlay=()=>{}; const readTextFile=async(p)=>p.endsWith('request.json')?JSON.stringify(globalThis.__showHelper.request):null; const writeTextFile=async()=>{};`
@@ -1305,7 +1305,7 @@ test('new serve waits for publication and accepts a superseding stamp', async ()
   const dir = tmp(), bin = tmp(), marker = join(dir, 'opened')
   writeFileSync(join(bin, 'terminal-browser'), `#!/bin/sh\ntouch '${marker}'\n`); chmodSync(join(bin, 'terminal-browser'), 0o755)
   writeFileSync(join(dir, 'x.json'), JSON.stringify({ stamp: 1 }))
-  const child = spawn(process.execPath, [SHOW, 'serve', 'x', '2'], { stdio: 'ignore', env: { ...process.env, FORGE_SHOW_DIR: dir, FORGE_SHOW_PATH_FIRST: bin } })
+  const child = spawn(process.execPath, [SHOW, 'serve', 'x', '2'], { stdio: 'ignore', env: { ...process.env, SHOW_DIR: dir, SHOW_PATH_FIRST: bin } })
   try {
     await new Promise((done) => setTimeout(done, 200)); assert.equal(existsSync(marker), false)
     writeFileSync(join(dir, 'x.json'), JSON.stringify({ stamp: 3 }))
@@ -1325,7 +1325,7 @@ test('ask-only success reports preserved staging backup paths', () => {
 
 test('serve publication cannot overwrite a concurrently committed open', async () => {
   const t = rig('echo \'{"pane":"p9","terminal":"t9"}\''); t.theme()
-  const bin = t.env.FORGE_SHOW_PATH_FIRST, marker = join(t.dir, 'checked'), written = join(t.dir, 'published'), preload = join(bin, 'pause.mjs')
+  const bin = t.env.SHOW_PATH_FIRST, marker = join(t.dir, 'checked'), written = join(t.dir, 'published'), preload = join(bin, 'pause.mjs')
   writeFileSync(join(bin, 'terminal-browser'), '#!/bin/sh\nexec sleep 30\n'); chmodSync(join(bin, 'terminal-browser'), 0o755)
   const initial = { ...stats, stamp: 1, terminal: 't1', panes: { page: { terminal: 't9', pane: 'p9' } } }
   writeFileSync(join(t.dir, 't1-chk.json'), JSON.stringify(initial))
@@ -1343,7 +1343,7 @@ test('serve publication cannot overwrite a concurrently committed open', async (
 test('publication lock cleanup warns after success and preserves a failed write error', () => {
   for (const failWrite of [false, true]) {
     const t = rig('echo \'{"pane":"p2","terminal":"t2"}\''); t.theme()
-    const preload = join(t.env.FORGE_SHOW_PATH_FIRST, 'lock-failure.mjs')
+    const preload = join(t.env.SHOW_PATH_FIRST, 'lock-failure.mjs')
     writeFileSync(preload, `import fs from 'node:fs'; import {syncBuiltinESMExports} from 'node:module'; const remove=fs.rmdirSync, rename=fs.renameSync; fs.rmdirSync=(file,...args)=>{if(String(file).endsWith('.lock')) throw new Error('lock cleanup fault'); return remove(file,...args);}; fs.renameSync=(from,to)=>{if(${failWrite} && String(to).endsWith('t1-chk.html')) throw new Error('publication fault'); return rename(from,to);}; syncBuiltinESMExports();`)
     const r = spawnSync(process.execPath, ['--import', preload, SHOW, 'open'], { input: JSON.stringify(stats), encoding: 'utf8', env: { ...process.env, ...t.env } })
     const result = JSON.parse(r.stdout)
@@ -1357,7 +1357,7 @@ test('serve preserves multibyte rows split across command output chunks', async 
   writeFileSync(join(bin, 'terminal-browser'), '#!/bin/sh\nexec sleep 30\n'); chmodSync(join(bin, 'terminal-browser'), 0o755)
   const command = `printf '{"columns":["x"],"rows":[["\\342'; sleep .1; printf '\\202\\254"]]}'`
   writeFileSync(join(dir, 'x.json'), JSON.stringify({ pane: 'p', terminal: 't1', title: 'x', stamp: 1, blocks: [{ type: 'table', command }] }))
-  const child = spawn(process.execPath, [SHOW, 'serve', 'x'], { stdio: 'ignore', env: { ...process.env, FORGE_SHOW_DIR: dir, FORGE_SHOW_PATH_FIRST: bin } })
+  const child = spawn(process.execPath, [SHOW, 'serve', 'x'], { stdio: 'ignore', env: { ...process.env, SHOW_DIR: dir, SHOW_PATH_FIRST: bin } })
   try {
     await waitFor(() => existsSync(join(dir, 'x.html')))
     const html = readFileSync(join(dir, 'x.html'), 'utf8')
@@ -1371,7 +1371,7 @@ test('serve counts raw output bytes before decoding invalid stderr', async () =>
   writeFileSync(join(bin, 'terminal-browser'), '#!/bin/sh\nexec sleep 30\n'); chmodSync(join(bin, 'terminal-browser'), 0o755)
   const command = `'${process.execPath}' -e 'process.stderr.write(Buffer.alloc(3*1024*1024,255)); process.stdout.write(JSON.stringify({columns:["x"],rows:[["VALID ROW"]]}))'`
   writeFileSync(join(dir, 'x.json'), JSON.stringify({ pane: 'p', terminal: 't1', title: 'x', stamp: 1, blocks: [{ type: 'table', command }] }))
-  const child = spawn(process.execPath, [SHOW, 'serve', 'x'], { stdio: 'ignore', env: { ...process.env, FORGE_SHOW_DIR: dir, FORGE_SHOW_PATH_FIRST: bin } })
+  const child = spawn(process.execPath, [SHOW, 'serve', 'x'], { stdio: 'ignore', env: { ...process.env, SHOW_DIR: dir, SHOW_PATH_FIRST: bin } })
   try {
     await waitFor(() => existsSync(join(dir, 'x.html')))
     assert.match(readFileSync(join(dir, 'x.html'), 'utf8'), /"rows":\[\["VALID ROW"\]\]/)

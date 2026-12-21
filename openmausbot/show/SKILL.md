@@ -1,17 +1,17 @@
 ---
-name: forge-show
-description: Draw charts, stat tiles, tables, flow and sequence diagrams, Mermaid, pictures, diffs or markdown as a card in an OpenMausBot chat. Use when you have a show_html tool and an answer holds a trend, a breakdown, a distribution, a comparison, a share, a ranking, a process, an architecture or an exchange between parts. Not for a session that has the mcp__forge__show tool - use that tool there.
+name: show
+description: Draw charts, stat tiles, tables, flow and sequence diagrams, Mermaid, pictures, diffs or markdown as a card in an OpenMausBot chat. Use when you have a show_html tool and an answer holds a trend, a breakdown, a distribution, a comparison, a share, a ranking, a process, an architecture or an exchange between parts. Not for a session that has the mcp__show__show tool - use that tool there.
 ---
 
-# Forge show, in an OpenMausBot chat
+# Show, in an OpenMausBot chat
 
 Whenever an answer holds a trend, a breakdown, a distribution, a comparison, a share, a ranking, a process, an architecture or an exchange between parts, draw it as a card in the chat, without being asked: figures as a stats block, numbers as charts, structure as flow, Mermaid or sequence blocks. Keep the written answer to what the picture means. Do not hand-write an HTML page for what these blocks can draw.
 
-If this session has a tool named `mcp__forge__show`, stop here and use that tool. This skill is for a session with a `show_html` tool.
+If this session has a tool named `mcp__show__show`, stop here and use that tool. This skill is for a session with a `show_html` tool.
 
 ## Draw
 
-1. **Write the view** as JSON to `.forge-show/<name>.json` in your working folder, with your file tool. `<name>` is a short name for the drawing: lowercase letters, digits and dashes, at most 40 characters, starting with a letter or digit. Use the same `<name>` as the view's `pane`.
+1. **Write the view** as JSON to `.show/<name>.json` in your working folder, with your file tool. `<name>` is a short name for the drawing: lowercase letters, digits and dashes, at most 40 characters, starting with a letter or digit. Use the same `<name>` as the view's `pane`.
 
    ```json
    { "pane": "<name>", "title": "<the card's heading>", "blocks": [ ... ] }
@@ -20,14 +20,14 @@ If this session has a tool named `mcp__forge__show`, stop here and use that tool
 2. **Build the page.** Run this from your working folder, exactly as written (no other quoting, no substitution):
 
    ```sh
-   node "$HOME/.claude/skills/forge-show/page.mjs" .forge-show/<name>.json
+   node "$HOME/.claude/skills/show/page.mjs" .show/<name>.json
    ```
 
-   Only if that file does not exist (the skill was installed into a bot's working folder), run `node "<this skill's folder>/page.mjs" .forge-show/<name>.json` instead, with the full path of the folder this SKILL.md is in.
+   Only if that file does not exist (the skill was installed into a bot's working folder), run `node "<this skill's folder>/page.mjs" .show/<name>.json` instead, with the full path of the folder this SKILL.md is in.
 
-   It prints one JSON line. `{"result": ...}` means the page is in `.forge-show/<name>/` and says what to do next. `{"deny": ...}` names what is wrong and where (`at /blocks/2/rows: ...`): fix the view and run it again.
+   It prints one JSON line. `{"result": ...}` means the page is in `.show/<name>/` and says what to do next. `{"deny": ...}` names what is wrong and where (`at /blocks/2/rows: ...`): fix the view and run it again.
 
-3. **Show it**, when the result says to: call `show_html` with `path` set to `.forge-show/<name>`, `live` set to true, and a `title` (one line, at most 80 characters).
+3. **Show it**, when the result says to: call `show_html` with `path` set to `.show/<name>`, `live` set to true, and a `title` (one line, at most 80 characters).
 
 To change a drawing, write the view again under the same `<name>` and run step 2 again. The live card reloads by itself, so do not call `show_html` again for it, unless this conversation has no card for that folder (a new conversation, or the person says the card is gone): then call it once, as in step 3. A different `<name>` makes a new card.
 

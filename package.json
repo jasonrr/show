@@ -1,0 +1,14 @@
+{
+  "name": "show",
+  "description": "Draws charts, tables, diagrams, pictures and diffs in a pane beside an agent session in the Herdr desktop app, and asks questions in a floating window.",
+  "keywords": [
+    "pi-package"
+  ],
+  "license": "MIT",
+  "repository": "https://github.com/jasonrr/show",
+  "pi": {
+    "extensions": [
+      "pi/extensions/show.ts"
+    ]
+  }
+}
