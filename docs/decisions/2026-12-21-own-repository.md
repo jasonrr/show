@@ -41,3 +41,4 @@ The human approved these choices in the forge design.
 - T2 commit ed58d20 — deviation: none; the open question is answered: in a live `claude --plugin-dir` session beside the installed forge plugin, both `mcp__show__show` and `mcp__forge__show` were registered and the watcher started — not fixed: none
 - T3 commits e501be9, 0e82bf0 — deviation: `install.sh` also links the new bot skill when it removed the old link, and turns the new watcher on when it stopped an old one that was on, so the move takes nothing away; omp is asked first whether it has the plugin, because its second install fails — not fixed: none
 - T4 commit d5504e8 — deviation: the README names jasonrr/show#1, because forge issue #839 was transferred during the build — not fixed: none
+- review commits eb94689, cebde69 — deviation: a failed move of the data folder leaves the watcher off until the next run; added a `.gitignore` — not fixed: https://github.com/jasonrr/show/issues/3
