@@ -125,6 +125,16 @@ install || fail "$name again: $out"
 [[ "$out" != *'old watcher'* ]] || fail "$name again: $out"
 echo "ok $name"
 
+name='move from forge with both data folders'
+new_home both
+mkdir -p "$HOME/.cache/forge/show" "$HOME/.cache/show"
+touch "$HOME/.cache/forge/show/watch-on"
+echo forge-show-watch >"$HOME/terminals"
+install || fail "$name: $out"
+[ -f "$HOME/.cache/show/watch-on" ] && [ -d "$HOME/.cache/forge/show" ] || fail "$name: the watcher that was on is lost: $out"
+said 'show watcher started'
+echo "ok $name"
+
 name='what is not a forge link stays'
 new_home foreign
 app="$HOME/.config/herdr-app"

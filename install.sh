@@ -65,12 +65,15 @@ data="${SHOW_DIR:-$HOME/.cache/show}"
 # Move an install that came from forge.
 drop_forge_link "$app/mods/forge-show" herdr/mods/forge-show || true
 if drop_forge_link "$HOME/.claude/skills/forge-show" openmausbot/forge-show; then bot=1; fi # the skill was in use: link the new one
-if have hc && hc kill forge-show-watch >/dev/null 2>&1; then say "stopped the old watcher forge-show-watch"; fi
 old="$HOME/.cache/forge/show"
+if have hc && hc kill forge-show-watch >/dev/null 2>&1; then
+  say "stopped the old watcher forge-show-watch"
+  if [ -f "$old/watch-on" ]; then watch=1; fi # it was on and running: the new one takes over
+fi
 if [ -d "$old" ]; then
   if [ -e "$data" ] || [ -L "$data" ]; then
     say "$data exists, so $old stays where it is"
-    if [ -f "$old/watch-on" ] && [ ! -f "$data/watch-on" ]; then say "the old watcher was on; run install.sh --watch to turn the new one on"; fi
+    if [ -f "$old/watch-on" ] && [ -z "$watch" ] && [ ! -f "$data/watch-on" ]; then say "the old watcher was on; run install.sh --watch to turn the new one on"; fi
   else
     mkdir -p "$(dirname "$data")"
     if mv "$old" "$data"; then say "moved $old to $data"; else failed=1; echo "install: could not move $old; it stays where it is" >&2; fi
